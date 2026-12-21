@@ -184,3 +184,8 @@ td.cliente .obs, .marcacao .obs {
   font-size: 0.8rem; color: var(--tinta-suave);
 }
 .fraco { color: var(--tinta-suave); font-style: italic; }
+
+/* Login com senha */
+.campo-senha { display: grid; gap: 0.5rem; }
+.campo-senha[hidden] { display: none; }
+.entrada form button.link { justify-self: start; padding: 0; background: none; color: var(--acao); font-weight: 400; }

@@ -9,7 +9,12 @@ export function telaLogin(raiz: HTMLElement, aviso?: string): void {
       <form id="form-entrada" novalidate>
         <label for="email">Seu e-mail de trabalho</label>
         <input id="email" type="email" autocomplete="email" required placeholder="nome@apsinformatica.com.br" />
+        <div class="campo-senha" hidden>
+          <label for="senha">Senha</label>
+          <input id="senha" type="password" autocomplete="current-password" />
+        </div>
         <button type="submit">Receber link de acesso</button>
+        <button type="button" class="link" id="modo">Entrar com senha</button>
         <p class="mensagem" role="status">${aviso ? esc(aviso) : ''}</p>
       </form>
     </main>`;
@@ -17,7 +22,21 @@ export function telaLogin(raiz: HTMLElement, aviso?: string): void {
   const form = raiz.querySelector<HTMLFormElement>('#form-entrada')!;
   const campo = raiz.querySelector<HTMLInputElement>('#email')!;
   const msg = raiz.querySelector<HTMLParagraphElement>('.mensagem')!;
-  const botao = form.querySelector('button')!;
+  const botao = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const senha = raiz.querySelector<HTMLInputElement>('#senha')!;
+  const blocoSenha = raiz.querySelector<HTMLDivElement>('.campo-senha')!;
+  const modo = raiz.querySelector<HTMLButtonElement>('#modo')!;
+  let comSenha = false;
+
+  // Login com senha: para quem ainda não recebe e-mail (a conta é criada pelo responsável).
+  modo.addEventListener('click', () => {
+    comSenha = !comSenha;
+    blocoSenha.hidden = !comSenha;
+    botao.textContent = comSenha ? 'Entrar' : 'Receber link de acesso';
+    modo.textContent = comSenha ? 'Receber link por e-mail' : 'Entrar com senha';
+    msg.textContent = '';
+    (comSenha ? senha : campo).focus();
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -27,6 +46,17 @@ export function telaLogin(raiz: HTMLElement, aviso?: string): void {
       return;
     }
     botao.disabled = true;
+    if (comSenha) {
+      msg.textContent = 'Entrando…';
+      const { error } = await supabase.auth.signInWithPassword({ email, password: senha.value });
+      botao.disabled = false;
+      if (!error) return; // a troca de tela acontece pelo onAuthStateChange
+      if (error.code === 'email_not_confirmed') msg.textContent = 'Este login ainda não foi ativado. Peça ao responsável.';
+      else if (error.status === 400) msg.textContent = 'E-mail ou senha incorretos.';
+      else if (error.status === 429) msg.textContent = 'Muitas tentativas em pouco tempo. Espere alguns minutos e tente de novo.';
+      else msg.textContent = `Não foi possível entrar: ${error.message}`;
+      return;
+    }
     msg.textContent = 'Enviando…';
     const { error } = await supabase.auth.signInWithOtp({
       email,

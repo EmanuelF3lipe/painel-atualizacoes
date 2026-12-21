@@ -43,10 +43,14 @@ export const hospedagemDe = (nuvem: boolean | null): Hospedagem =>
 export const normalizar = (s: string) =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-export function montarLinhas(linhas: Linha[], versoesPorSistema: Map<number, string[]>): LinhaComStatus[] {
+export function montarLinhas(
+  linhas: Linha[],
+  versoesPorSistema: Map<number, string[]>,
+  alvoPorSistema: Map<number, string | null> = new Map(),
+): LinhaComStatus[] {
   return linhas.map((l) => ({
     ...l,
-    resultado: calcularStatus(l.versao, versoesPorSistema.get(l.sistemaId) ?? []),
+    resultado: calcularStatus(l.versao, versoesPorSistema.get(l.sistemaId) ?? [], alvoPorSistema.get(l.sistemaId)),
     chave: normalizar(`${l.nome} ${l.fantasia ?? ''} ${l.grupo ?? ''}`),
   }));
 }
@@ -70,11 +74,41 @@ export function filtrar(linhas: LinhaComStatus[], c: Criterios): LinhaComStatus[
 }
 
 export function totais(linhas: LinhaComStatus[]) {
-  const t = { atualizado: 0, desatualizado: 0, sem_informacao: 0, sem_referencia: 0, local: 0, nuvem: 0, indefinido: 0, total: 0 };
+  const t = { atualizado: 0, atrasado: 0, desatualizado: 0, sem_informacao: 0, sem_referencia: 0, local: 0, nuvem: 0, indefinido: 0, total: 0 };
   for (const l of linhas) {
     t[l.resultado.status]++;
     t[hospedagemDe(l.nuvem)]++;
     t.total++;
   }
   return t;
+}
+
+export interface ProgressoTecnico {
+  tecnico: string | null;
+  total: number;
+  atualizado: number;
+  atrasado: number;
+  desatualizado: number;
+  sem_informacao: number;
+  /** Já na versão-alvo ou acima: atualizado + atrasado. */
+  noAlvo: number;
+}
+
+/** Progresso de um sistema por técnico, do maior para o menor percentual no alvo; "sem técnico" por último. */
+export function progressoPorTecnico(linhas: LinhaComStatus[], sistemaId: number): ProgressoTecnico[] {
+  const por = new Map<string | null, ProgressoTecnico>();
+  for (const l of linhas) {
+    if (l.sistemaId !== sistemaId) continue;
+    const k = l.tecnico ?? null;
+    let p = por.get(k);
+    if (!p) por.set(k, (p = { tecnico: k, total: 0, atualizado: 0, atrasado: 0, desatualizado: 0, sem_informacao: 0, noAlvo: 0 }));
+    p.total++;
+    const st = l.resultado.status;
+    if (st === 'sem_referencia') p.sem_informacao++;
+    else p[st]++;
+    if (st === 'atualizado' || st === 'atrasado') p.noAlvo++;
+  }
+  return [...por.values()].sort((a, b) =>
+    a.tecnico == null ? 1 : b.tecnico == null ? -1
+      : b.noAlvo / b.total - a.noAlvo / a.total || a.tecnico.localeCompare(b.tecnico, 'pt-BR'));
 }

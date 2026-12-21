@@ -72,3 +72,27 @@ describe('definir_nuvem', () => {
     expect((await definir(LIBERADO, null))[0]).toMatchObject({ nuvem: false, nuvem_manual: null });
   });
 });
+
+describe('definir_alvo', () => {
+  const alvo = (email: string, versao: string | null) =>
+    como<{ versao_alvo: string | null }>(db, 'authenticated', email,
+      `select * from definir_alvo((select id from sistemas where nome = 'SCG-WIN'), $1)`, [versao]);
+
+  it('o SCG-WIN já nasce com o alvo 6.0.0.27', async () => {
+    const r = await db.query<{ versao_alvo: string }>(`select versao_alvo from sistemas where nome = 'SCG-WIN'`);
+    expect(r.rows[0].versao_alvo).toBe('6.0.0.27');
+  });
+
+  it('recusa quem não está liberado', async () => {
+    await expect(alvo('intruso@x.com', '6.0.0.29')).rejects.toThrow(/nao_autorizado/);
+  });
+
+  it('recusa versão fora do formato', async () => {
+    await expect(alvo(LIBERADO, '6.0.29')).rejects.toThrow(/versao_invalida/);
+  });
+
+  it('muda o alvo e aceita null para tirar o alvo', async () => {
+    expect((await alvo(LIBERADO, '6.0.0.29'))[0].versao_alvo).toBe('6.0.0.29');
+    expect((await alvo(LIBERADO, null))[0].versao_alvo).toBeNull();
+  });
+});

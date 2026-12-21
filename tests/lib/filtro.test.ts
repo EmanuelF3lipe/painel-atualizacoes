@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filtrar, montarLinhas, totais, type Linha } from '../../src/lib/filtro.ts';
+import { filtrar, montarLinhas, progressoPorTecnico, totais, type Linha } from '../../src/lib/filtro.ts';
 
 const versoes = new Map([[1, ['6.0.0.27', '6.0.0.29']], [2, ['3.2.0.11']]]);
 
@@ -57,7 +57,7 @@ describe('filtrar', () => {
 describe('totais', () => {
   it('conta por status e por hospedagem', () => {
     expect(totais(linhas)).toEqual({
-      atualizado: 2, desatualizado: 1, sem_informacao: 1, sem_referencia: 0, local: 2, nuvem: 2, indefinido: 0, total: 4,
+      atualizado: 2, desatualizado: 1, sem_informacao: 1, sem_referencia: 0, atrasado: 0, local: 2, nuvem: 2, indefinido: 0, total: 4,
     });
   });
 });
@@ -86,5 +86,34 @@ describe('lista por técnico', () => {
 
   it('busca também pelo grupo', () => {
     expect(ids(filtrar(daLista, { busca: 'zeta' }))).toEqual([12]);
+  });
+});
+
+describe('versão-alvo e progresso por técnico', () => {
+  const alvo = new Map([[1, '6.0.0.27']]);
+  const ls = montarLinhas(
+    [
+      base({ instalacaoId: 20, clienteId: 'p', tecnico: 'Beatriz', versao: '6.0.0.29' }),
+      base({ instalacaoId: 21, clienteId: 'q', tecnico: 'Beatriz', versao: '6.0.0.27' }),
+      base({ instalacaoId: 22, clienteId: 'r', tecnico: 'Beatriz', versao: '6.0.0.25' }),
+      base({ instalacaoId: 23, clienteId: 's', tecnico: 'Gustavo', versao: null }),
+      base({ instalacaoId: 24, clienteId: 't', tecnico: null, versao: '6.0.0.27' }),
+      base({ instalacaoId: 25, clienteId: 't', tecnico: null, sistemaId: 2, sistema: 'SGNFE', versao: '3.2.0.11' }),
+    ],
+    versoes,
+    alvo,
+  );
+
+  it('quem está no alvo fica "atrasado", abaixo dele "desatualizado"', () => {
+    expect(ls.map((l) => l.resultado.status)).toEqual(['atualizado', 'atrasado', 'desatualizado', 'sem_informacao', 'atrasado', 'atualizado']);
+    expect(totais(ls)).toMatchObject({ atualizado: 2, atrasado: 2, desatualizado: 1, sem_informacao: 1 });
+  });
+
+  it('conta o progresso de um sistema por técnico, com "no alvo" = atualizado + atrasado', () => {
+    expect(progressoPorTecnico(ls, 1)).toEqual([
+      { tecnico: 'Beatriz', total: 3, atualizado: 1, atrasado: 1, desatualizado: 1, sem_informacao: 0, noAlvo: 2 },
+      { tecnico: 'Gustavo', total: 1, atualizado: 0, atrasado: 0, desatualizado: 0, sem_informacao: 1, noAlvo: 0 },
+      { tecnico: null, total: 1, atualizado: 0, atrasado: 1, desatualizado: 0, sem_informacao: 0, noAlvo: 1 },
+    ]);
   });
 });

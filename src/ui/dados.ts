@@ -1,7 +1,7 @@
 import type { Linha } from '../lib/filtro.ts';
 import { supabase } from '../supabase.ts';
 
-export interface Sistema { id: number; nome: string }
+export interface Sistema { id: number; nome: string; versao_alvo: string | null }
 export interface Versao { sistema_id: number; versao: string; vista_em: string }
 export interface Sincronizacao { fonte: 'dropbox' | 'nexus'; ultima_ok: string | null; ultimo_erro: string | null; ultimo_erro_em: string | null }
 
@@ -42,7 +42,7 @@ async function todasInstalacoes(): Promise<LinhaBanco[]> {
 export async function carregar(): Promise<Dados> {
   const [instalacoes, sistemas, versoes, sincronizacoes] = await Promise.all([
     todasInstalacoes(),
-    supabase.from('sistemas').select('id, nome').eq('ativo', true).order('nome'),
+    supabase.from('sistemas').select('id, nome, versao_alvo').eq('ativo', true).order('nome'),
     supabase.from('versoes').select('sistema_id, versao, vista_em'),
     supabase.from('sincronizacoes').select('*'),
   ]);

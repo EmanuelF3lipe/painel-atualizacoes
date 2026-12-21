@@ -1,6 +1,11 @@
 import { compararVersoes } from './versao.ts';
 
-export type Status = 'atualizado' | 'desatualizado' | 'sem_informacao' | 'sem_referencia';
+/**
+ * atualizado: na versão mais recente publicada.
+ * atrasado: abaixo da mais recente, mas já na versão-alvo (ou acima dela) — aceitável.
+ * desatualizado: abaixo da versão-alvo (ou abaixo da mais recente, quando o sistema não tem alvo).
+ */
+export type Status = 'atualizado' | 'atrasado' | 'desatualizado' | 'sem_informacao' | 'sem_referencia';
 
 export interface ResultadoStatus {
   status: Status;
@@ -18,7 +23,7 @@ export function ordenarVersoes(versoes: string[]): string[] {
   return [...versoes].sort((a, b) => compararVersoes(b, a));
 }
 
-export function calcularStatus(instalada: string | null, conhecidas: string[]): ResultadoStatus {
+export function calcularStatus(instalada: string | null, conhecidas: string[], alvo?: string | null): ResultadoStatus {
   if (instalada == null) return { status: 'sem_informacao' };
   if (conhecidas.length === 0) return { status: 'sem_referencia' };
 
@@ -30,6 +35,7 @@ export function calcularStatus(instalada: string | null, conhecidas: string[]): 
 
   const atras = ordem.filter((v) => compararVersoes(v, instalada) > 0).length;
   const menor = ordem[ordem.length - 1];
+  if (alvo && compararVersoes(instalada, alvo) >= 0) return { status: 'atrasado', maisRecente, atras };
   const r: ResultadoStatus = { status: 'desatualizado', maisRecente, atras };
   if (compararVersoes(instalada, menor) < 0) r.anteriorA = menor;
   return r;

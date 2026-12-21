@@ -33,7 +33,7 @@ for (let n = 1; n <= 2000; n++) {
 
 const dados: Dados = {
   linhas,
-  sistemas: [{ id: 1, nome: 'SCG-WIN' }, { id: 2, nome: 'SGNFE' }],
+  sistemas: [{ id: 1, nome: 'SCG-WIN', versao_alvo: '6.0.0.27' }, { id: 2, nome: 'SGNFE', versao_alvo: null }],
   versoes: [
     { sistema_id: 1, versao: '6.0.0.25', vista_em: iso(40) },
     { sistema_id: 1, versao: '6.0.0.26', vista_em: iso(25) },

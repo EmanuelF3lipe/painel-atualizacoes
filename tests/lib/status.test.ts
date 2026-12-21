@@ -43,6 +43,30 @@ describe('calcularStatus', () => {
   });
 });
 
+describe('calcularStatus com versão-alvo', () => {
+  const alvo = '6.0.0.27';
+
+  it('na mais recente continua atualizado', () => {
+    expect(calcularStatus('6.0.0.29', conhecidas, alvo).status).toBe('atualizado');
+  });
+
+  it('no alvo, abaixo da mais recente → atrasado (não desatualizado)', () => {
+    expect(calcularStatus('6.0.0.27', conhecidas, alvo)).toEqual({ status: 'atrasado', maisRecente: '6.0.0.29', atras: 1 });
+  });
+
+  it('entre o alvo e a mais recente → atrasado', () => {
+    expect(calcularStatus('6.0.0.28', conhecidas, alvo).status).toBe('atrasado');
+  });
+
+  it('abaixo do alvo → desatualizado', () => {
+    expect(calcularStatus('6.0.0.26', conhecidas, alvo)).toEqual({ status: 'desatualizado', maisRecente: '6.0.0.29', atras: 2 });
+  });
+
+  it('sem alvo, mantém a regra antiga', () => {
+    expect(calcularStatus('6.0.0.27', conhecidas, null).status).toBe('desatualizado');
+  });
+});
+
 describe('ordenarVersoes', () => {
   it('ordena da mais recente para a mais antiga, numericamente', () => {
     expect(ordenarVersoes(['6.0.0.9', '6.0.0.100', '6.0.0.29'])).toEqual(['6.0.0.100', '6.0.0.29', '6.0.0.9']);

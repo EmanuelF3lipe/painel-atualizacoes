@@ -1,4 +1,4 @@
-import { filtrar, hospedagemDe, montarLinhas, totais, type Criterios, type LinhaComStatus } from '../lib/filtro.ts';
+import { filtrar, hospedagemDe, montarLinhas, progressoPorTecnico, totais, type Criterios, type LinhaComStatus } from '../lib/filtro.ts';
 import { ordenarVersoes, type ResultadoStatus } from '../lib/status.ts';
 import { supabase } from '../supabase.ts';
 import type { Dados } from './dados.ts';
@@ -17,6 +17,7 @@ const SEM_TECNICO = '__sem_tecnico__';
 
 const NOME_STATUS = {
   atualizado: 'Atualizados',
+  atrasado: 'Atrasados',
   desatualizado: 'Desatualizados',
   sem_informacao: 'Sem informação',
 } as const;
@@ -25,6 +26,8 @@ function textoSituacao(r: ResultadoStatus): string {
   switch (r.status) {
     case 'atualizado':
       return r.naoPublicada ? 'Atualizado (versão ainda não publicada)' : 'Atualizado';
+    case 'atrasado':
+      return r.atras === 1 ? 'Atrasado, 1 versão atrás' : `Atrasado, ${r.atras} versões atrás`;
     case 'desatualizado':
       if (r.anteriorA) return `Anterior a ${r.anteriorA}`;
       return r.atras === 1 ? '1 versão atrás' : `${r.atras} versões atrás`;
@@ -39,6 +42,71 @@ function versoesPorSistema(d: Dados): Map<number, string[]> {
   const m = new Map<number, string[]>();
   for (const v of d.versoes) m.set(v.sistema_id, [...(m.get(v.sistema_id) ?? []), v.versao]);
   return m;
+}
+
+function alvosPorSistema(d: Dados): Map<number, string | null> {
+  return new Map(d.sistemas.map((s) => [s.id, s.versao_alvo]));
+}
+
+const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
+
+/** Barra de um técnico (ou do total): atualizado, atrasado, desatualizado e sem informação, nessa ordem. */
+function barraProgresso(p: { total: number; atualizado: number; atrasado: number; desatualizado: number; sem_informacao: number }): string {
+  return (['atualizado', 'atrasado', 'desatualizado', 'sem_informacao'] as const)
+    .filter((k) => p[k] > 0)
+    .map((k) => `<span class="pg pg-${k}" style="flex-grow:${p[k]}"></span>`).join('');
+}
+
+/** Painel de entrada: quanto falta para cada técnico deixar seus clientes na versão-alvo. */
+function progresso(e: Estado): string {
+  const c = e.criterios;
+  const base = filtrar(e.linhas, { hospedagem: c.hospedagem });
+  return e.dados.sistemas.filter((s) => s.versao_alvo).map((s) => {
+    const tecnicos = progressoPorTecnico(base, s.id);
+    if (!tecnicos.length) return '';
+    const soma = tecnicos.reduce((a, t) => ({
+      tecnico: null, total: a.total + t.total, atualizado: a.atualizado + t.atualizado, atrasado: a.atrasado + t.atrasado,
+      desatualizado: a.desatualizado + t.desatualizado, sem_informacao: a.sem_informacao + t.sem_informacao, noAlvo: a.noAlvo + t.noAlvo,
+    }));
+    const conhecidas = ordenarVersoes(versoesPorSistema(e.dados).get(s.id) ?? []);
+    const opcoes = [...new Set([...conhecidas, s.versao_alvo!])];
+    const selTec = c.tecnico === undefined ? undefined : c.tecnico ?? SEM_TECNICO;
+    return `
+    <section class="progresso" aria-labelledby="progresso-${s.id}">
+      <div class="progresso-topo">
+        <div>
+          <h2 id="progresso-${s.id}">${esc(s.nome)} até a versão-alvo</h2>
+          <p class="progresso-alvo">
+            <label for="alvo-${s.id}">Alvo</label>
+            <select id="alvo-${s.id}" data-alvo="${s.id}">${opcoes.map((v) =>
+              `<option value="${esc(v)}" ${v === s.versao_alvo ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
+            ${conhecidas[0] ? `<span>Última publicada: <strong>${esc(conhecidas[0])}</strong></span>` : ''}
+          </p>
+        </div>
+        <p class="progresso-geral"><strong>${pct(soma.noAlvo, soma.total)}%</strong>
+          <span>dos clientes no alvo ou acima<br>${soma.noAlvo} de ${soma.total}${c.hospedagem ? ` (${c.hospedagem === 'indefinido' ? 'hospedagem a definir' : c.hospedagem})` : ''}</span></p>
+      </div>
+      <ul class="legenda">
+        <li><span class="pg pg-atualizado"></span>Atualizado${conhecidas[0] ? ` (${esc(conhecidas[0])})` : ''}</li>
+        <li><span class="pg pg-atrasado"></span>Atrasado: no alvo, falta a última</li>
+        <li><span class="pg pg-desatualizado"></span>Desatualizado: abaixo do alvo</li>
+        <li><span class="pg pg-sem_informacao"></span>Sem informação</li>
+      </ul>
+      <ol class="tecnicos">
+        ${tecnicos.map((t) => {
+          const chave = t.tecnico ?? SEM_TECNICO;
+          const ativo = selTec === chave;
+          const titulo = `${t.atualizado} atualizados, ${t.atrasado} atrasados, ${t.desatualizado} desatualizados, ${t.sem_informacao} sem informação`;
+          return `<li><button type="button" class="tecnico${ativo ? ' ativo' : ''}" data-tec="${esc(chave)}" aria-pressed="${ativo}" title="${titulo}">
+            <span class="tec-nome">${esc(t.tecnico ?? 'Sem técnico')}</span>
+            <span class="tec-barra">${barraProgresso(t)}</span>
+            <span class="tec-pct">${pct(t.noAlvo, t.total)}%</span>
+            <span class="tec-conta">${t.noAlvo} de ${t.total}${t.desatualizado ? `, <span class="falta">${t.desatualizado} abaixo</span>` : ''}</span>
+          </button></li>`;
+        }).join('')}
+      </ol>
+    </section>`;
+  }).join('');
 }
 
 /** Régua: distribuição dos clientes de um sistema por versão instalada. */
@@ -59,7 +127,8 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
   const segmentos = instaladas.map((v) => {
     const r = doSistema.find((l) => l.versao === v)!.resultado;
     const nivel = r.status === 'atualizado' ? 0 : Math.min(r.atras ?? 4, 4);
-    return { versao: v as string | null, n: contagem.get(v)!, classe: nivel === 0 ? 'nivel-0' : `nivel-${nivel}`, rotulo: `${v}: ${contagem.get(v)} (${textoSituacao(r).toLowerCase()})` };
+    const classe = r.status === 'atrasado' ? 'nivel-atrasado' : nivel === 0 ? 'nivel-0' : `nivel-${nivel}`;
+    return { versao: v as string | null, n: contagem.get(v)!, classe, rotulo: `${v}: ${contagem.get(v)} (${textoSituacao(r).toLowerCase()})` };
   });
   if (contagem.has(null)) {
     segmentos.push({ versao: null, n: contagem.get(null)!, classe: 'sem-info', rotulo: `Sem informação: ${contagem.get(null)}` });
@@ -67,7 +136,7 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
 
   const ativo = e.criterios.sistemaId === sistemaId;
   const atualizados = doSistema.filter((l) => l.resultado.status === 'atualizado').length;
-  const pct = Math.round((atualizados / total) * 100);
+  const pctUltima = pct(atualizados, total);
 
   return `
     <section class="regua" aria-label="Distribuição de versões do ${esc(nome)}">
@@ -76,7 +145,7 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
         <p>${conhecidas[0]
           ? `Última versão <strong>${esc(conhecidas[0])}</strong>, vista no Dropbox ${esc(haQuanto(publicada))}.`
           : 'Nenhuma versão encontrada no Dropbox ainda.'}</p>
-        <p class="regua-pct"><strong>${pct}%</strong> na última versão (${atualizados} de ${total})</p>
+        <p class="regua-pct"><strong>${pctUltima}%</strong> na última versão (${atualizados} de ${total})</p>
       </div>
       <div class="barra" role="group">
         ${segmentos.map((s) => {
@@ -128,6 +197,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
       <input id="busca" type="search" placeholder="Buscar cliente, grupo ou CNPJ" aria-label="Buscar cliente, grupo ou CNPJ" />
       <span class="usuario">${esc(email)} <button type="button" id="sair" class="link">Sair</button></span>
     </header>
+    <div id="progresso"></div>
     <div id="reguas"></div>
     <nav class="filtros" aria-label="Filtrar por situação"></nav>
     <div class="tabela-wrap">
@@ -174,6 +244,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
       `<option value="${esc(n ?? SEM_TECNICO)}" ${(n ?? SEM_TECNICO) === valorTec ? 'selected' : ''}>${esc(n ?? 'Sem técnico')} (${porTecnico.get(n)?.size ?? 0})</option>`,
     ).join('');
 
+    $('#progresso').innerHTML = progresso(e);
     $('#reguas').innerHTML = e.dados.sistemas.map((s) => regua(e, s.id, s.nome)).join('');
 
     const filtroAtivo = c.sistemaId != null
@@ -196,7 +267,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
   function atualizarDados(d: Dados) {
     e.dados = d;
     const vps = versoesPorSistema(d);
-    e.linhas = montarLinhas(d.linhas, vps).sort((a, b) => (a.fantasia || a.nome).localeCompare(b.fantasia || b.nome, 'pt-BR', { numeric: true }) || a.sistema.localeCompare(b.sistema));
+    e.linhas = montarLinhas(d.linhas, vps, alvosPorSistema(d)).sort((a, b) => (a.fantasia || a.nome).localeCompare(b.fantasia || b.nome, 'pt-BR', { numeric: true }) || a.sistema.localeCompare(b.sistema));
     desenhar();
   }
 
@@ -223,6 +294,14 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
       });
       return;
     }
+    if (alvo.dataset.tec !== undefined) {
+      const v = alvo.dataset.tec;
+      const valor = v === SEM_TECNICO ? null : v;
+      c.tecnico = c.tecnico === valor ? undefined : valor;
+      desenhar();
+      raiz.querySelector('.filtros')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     if (alvo.dataset.hospedagem !== undefined) c.hospedagem = (alvo.dataset.hospedagem || undefined) as Criterios['hospedagem'];
     else if (alvo.dataset.status !== undefined) c.status = (alvo.dataset.status || undefined) as Criterios['status'];
     else if (alvo.dataset.limpar !== undefined) { delete c.sistemaId; delete c.versao; }
@@ -233,6 +312,17 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
       else { c.sistemaId = sistemaId; c.versao = versao; c.status = undefined; }
     } else return;
     desenhar();
+  });
+
+  raiz.addEventListener('change', async (ev) => {
+    const sel = ev.target as HTMLSelectElement;
+    if (!sel.dataset.alvo) return;
+    const sistemaId = Number(sel.dataset.alvo);
+    sel.disabled = true;
+    const { data, error } = await supabase.rpc('definir_alvo', { p_sistema_id: sistemaId, p_versao: sel.value });
+    sel.disabled = false;
+    if (error) { alert(`Não foi possível mudar o alvo: ${error.message}`); desenhar(); return; }
+    aplicar((d) => { const s = d.sistemas.find((x) => x.id === sistemaId); if (s) s.versao_alvo = (data as { versao_alvo: string | null }).versao_alvo; });
   });
 
   $<HTMLSelectElement>('#tecnico').addEventListener('change', (ev) => {

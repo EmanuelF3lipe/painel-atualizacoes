@@ -48,6 +48,12 @@ export function assinarTempoReal(painel: Painel, aoMudarEstado: (conectado: bool
       const v = p.new as Versao;
       painel.aplicar((d) => { if (!d.versoes.some((x) => x.sistema_id === v.sistema_id && x.versao === v.versao)) d.versoes.push(v); });
     })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'sistemas' }, (p) => {
+      const n = p.new as { id: number; nome: string; ativo: boolean; versao_alvo: string | null };
+      const s = painel.dados().sistemas.find((x) => x.id === n.id);
+      if (!s || !n.ativo || s.nome !== n.nome) { void recarregarTudo(); return; }
+      painel.aplicar(() => { s.versao_alvo = n.versao_alvo; });
+    })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'sincronizacoes' }, (p) => {
       const s = p.new as Sincronizacao;
       painel.aplicar((d) => { d.sincronizacoes = [...d.sincronizacoes.filter((x) => x.fonte !== s.fonte), s]; });

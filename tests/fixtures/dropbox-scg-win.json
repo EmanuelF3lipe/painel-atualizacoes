@@ -1,0 +1,9 @@
+{
+  "entries": [
+    { ".tag": "folder", "name": "Doc", "path_lower": "/aps/versões/scg-win/doc", "path_display": "/APS/Versões/SCG-WIN/Doc", "id": "id:b1" },
+    { ".tag": "folder", "name": "Outros Serviços", "path_lower": "/aps/versões/scg-win/outros serviços", "path_display": "/APS/Versões/SCG-WIN/Outros Serviços", "id": "id:b2" },
+    { ".tag": "file", "name": "6.0.0.29.7z", "path_lower": "/aps/versões/scg-win/6.0.0.29.7z", "path_display": "/APS/Versões/SCG-WIN/6.0.0.29.7z", "id": "id:b3", "size": 26162380, "server_modified": "2026-12-21T15:11:00Z" }
+  ],
+  "cursor": "c-scg-1",
+  "has_more": true
+}

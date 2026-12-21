@@ -1,0 +1,10 @@
+{
+  "entries": [
+    { ".tag": "folder", "name": "SCG-WIN", "path_lower": "/aps/versões/scg-win", "path_display": "/APS/Versões/SCG-WIN", "id": "id:a1" },
+    { ".tag": "folder", "name": "SGNFE", "path_lower": "/aps/versões/sgnfe", "path_display": "/APS/Versões/SGNFE", "id": "id:a2" },
+    { ".tag": "folder", "name": "Pasta Sem Sistema", "path_lower": "/aps/versões/pasta sem sistema", "path_display": "/APS/Versões/Pasta Sem Sistema", "id": "id:a3" },
+    { ".tag": "file", "name": "LeiaMe.txt", "path_lower": "/aps/versões/leiame.txt", "path_display": "/APS/Versões/LeiaMe.txt", "id": "id:a4", "size": 10 }
+  ],
+  "cursor": "c-raiz",
+  "has_more": false
+}

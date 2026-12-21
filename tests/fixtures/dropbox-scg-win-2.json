@@ -1,0 +1,9 @@
+{
+  "entries": [
+    { ".tag": "file", "name": "AtualizadorScgWin_6.0.0.27.7z", "path_lower": "/aps/versões/scg-win/atualizadorscgwin_6.0.0.27.7z", "path_display": "/APS/Versões/SCG-WIN/AtualizadorScgWin_6.0.0.27.7z", "id": "id:b4", "size": 2862612, "server_modified": "2026-12-18T10:00:00Z" },
+    { ".tag": "file", "name": "ScgWin_6.0.0.27.7z", "path_lower": "/aps/versões/scg-win/scgwin_6.0.0.27.7z", "path_display": "/APS/Versões/SCG-WIN/ScgWin_6.0.0.27.7z", "id": "id:b5", "size": 23288340, "server_modified": "2026-12-18T10:00:00Z" },
+    { ".tag": "file", "name": "Notas da versão.pdf", "path_lower": "/aps/versões/scg-win/notas da versão.pdf", "path_display": "/APS/Versões/SCG-WIN/Notas da versão.pdf", "id": "id:b6", "size": 1000 }
+  ],
+  "cursor": "c-scg-2",
+  "has_more": false
+}

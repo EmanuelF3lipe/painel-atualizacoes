@@ -60,7 +60,7 @@ export function abrirMarcacao(ctx: ContextoMarcacao): void {
         <button type="button" role="radio" data-hosp="local" aria-checked="${hosp === 'local'}">Local</button>
         <button type="button" role="radio" data-hosp="nuvem" aria-checked="${hosp === 'nuvem'}">Nuvem</button>
       </div>
-      <p class="sub">Automático segue o Nexus (produto Cloud contratado = Nuvem). Uma escolha manual vale até voltar para automático.</p>
+      <p class="sub">"Como na lista" segue a divisão de clientes por técnico. Local ou Nuvem escolhido aqui vale até voltar para "Como na lista".</p>
     </section>
 
     <p class="mensagem" role="status"></p>

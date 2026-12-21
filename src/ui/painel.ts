@@ -3,6 +3,7 @@ import { ordenarVersoes, type ResultadoStatus } from '../lib/status.ts';
 import { supabase } from '../supabase.ts';
 import type { Dados } from './dados.ts';
 import { dataCurta, esc, formatarCnpj, haQuanto } from './html.ts';
+import { assinatura } from './login.ts';
 import { abrirMarcacao } from './marcar.ts';
 
 interface Estado {
@@ -190,7 +191,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
 
   raiz.innerHTML = `
     <header class="topo">
-      <h1>Painel de atualizações</h1>
+      ${assinatura('h1')}
       <span class="ao-vivo" data-conectado="false" role="status"><span class="ponto" aria-hidden="true"></span><span class="txt-on">Ao vivo</span><span class="txt-off">Reconectando…</span></span>
       <div class="hospedagem" role="radiogroup" aria-label="Local ou nuvem"></div>
       <select id="tecnico" aria-label="Técnico"></select>

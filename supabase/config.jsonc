@@ -171,7 +171,7 @@
 
     // Store vector embeddings in S3 for large and durable datasets
     "vector": {
-      "enabled": true,
+      "enabled": false,
       "max_buckets": 10,
       "max_indexes": 5,
 

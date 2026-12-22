@@ -478,6 +478,11 @@
     // },
   },
 
+  // Chamada pelo pg_cron: a própria função confere o segredo guardado no cofre.
+  "functions": {
+    "sync-dropbox": { "verify_jwt": false }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

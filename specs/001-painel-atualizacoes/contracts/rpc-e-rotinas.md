@@ -9,9 +9,9 @@
 ## RPC `definir_nuvem(p_cliente_id uuid, p_nuvem boolean) returns clientes`
 - Exige `autorizado()`. `p_nuvem = null` volta para automático.
 
-## Edge Function `sync-dropbox` (POST, chamada pelo pg_cron a cada 15 min)
-- Autorização: cabeçalho com segredo `CRON_SECRET`; sem ele → 401.
-- Segredos: `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, `DROPBOX_REFRESH_TOKEN`, `DROPBOX_ROOT` (default `/APS/Versões`).
+## Edge Function `sync-dropbox` (POST, chamada pelo pg_cron a cada 5 min)
+- Autorização: cabeçalho `x-cron-secret`, conferido com o segredo gerado no Vault (`conferir_segredo_cron`); sem ele → 401.
+- Segredos: `DROPBOX_APP_KEY`, `DROPBOX_REFRESH_TOKEN` (PKCE, sem segredo do app), `DROPBOX_ROOT` (default `/APS/Versões`), `DROPBOX_NAMESPACE`. Gravados por `npm run conectar-dropbox`.
 - Passos: troca refresh token por access token → lista pastas em `DROPBOX_ROOT` → para cada pasta com
   `sistemas.pasta_dropbox` correspondente e `ativo`, lista arquivos (não recursivo) → extrai versões de `.7z`
   → `insert ... on conflict do nothing` em `versoes` → atualiza `sincronizacoes('dropbox')`.

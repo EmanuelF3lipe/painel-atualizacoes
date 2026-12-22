@@ -37,6 +37,15 @@ npm run publicar
 
 Gera o site com as variáveis do `.env.local` e envia para o ramo `gh-pages`.
 
+## Ligar o Dropbox (uma vez)
+
+1. Em https://www.dropbox.com/developers/apps, crie um app *Scoped access*, *Full Dropbox*, e marque em
+   *Permissions* apenas `files.metadata.read` (só nomes de arquivos).
+2. `npm run conectar-dropbox`
+
+A Edge Function `sync-dropbox` lê a pasta a cada 5 minutos. Para republicá-la depois de mudar o código:
+`npx supabase functions deploy sync-dropbox --no-verify-jwt --use-api`
+
 ## Atualizar a lista de clientes
 
 1. Extraia as linhas do PDF para um JSON (fora deste repositório).

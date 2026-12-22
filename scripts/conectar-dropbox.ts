@@ -1,0 +1,82 @@
+// Conecta o painel ao Dropbox (uma vez só). Uso: npm run conectar-dropbox
+// O acesso é só de leitura de nomes de arquivos e vai direto para os segredos do Supabase:
+// não aparece na tela nem fica gravado neste computador.
+import { execSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { apiDropbox } from '../src/lib/dropbox-api.ts';
+
+const leitor = createInterface({ input: process.stdin, output: process.stdout });
+const perguntar = async (t: string) => (await leitor.question(t)).trim();
+
+async function achaRaiz(token: string, namespaces: string[]) {
+  const tentar = async (caminho: string) => {
+    for (const namespace of namespaces) {
+      try {
+        const pastas = (await apiDropbox(token, namespace).listar(caminho)).filter((e) => e['.tag'] === 'folder').map((e) => e.name);
+        if (pastas.some((n) => n.trim().toLowerCase() === 'scg-win')) return { caminho, namespace, pastas };
+      } catch (e) {
+        if (!/not_found/.test((e as Error).message)) throw e;
+      }
+    }
+    return null;
+  };
+  for (const c of ['/APS/Versões', '/Versões']) {
+    const r = await tentar(c);
+    if (r) return r;
+  }
+  for (;;) {
+    const c = await perguntar('\nNão achei a pasta APS/Versões. Digite o caminho dela no Dropbox (ex.: /Empresa/APS/Versões): ');
+    const r = await tentar(`/${c.replace(/^\/+|\/+$/g, '')}`);
+    if (r) return r;
+    console.log('Essa pasta não existe ou não tem a subpasta SCG-WIN.');
+  }
+}
+
+async function main() {
+  const appKey = await perguntar('App key do Dropbox: ');
+  if (!/^[a-z0-9]{10,20}$/i.test(appKey)) throw new Error('App key inválida. Copie o campo "App key" da página do app.');
+
+  const verificador = randomBytes(48).toString('base64url');
+  const url = `https://www.dropbox.com/oauth2/authorize?${new URLSearchParams({
+    client_id: appKey, response_type: 'code', token_access_type: 'offline', code_challenge_method: 'S256',
+    code_challenge: createHash('sha256').update(verificador).digest('base64url'),
+    scope: 'account_info.read files.metadata.read',
+  })}`;
+  console.log(`\nAbra este endereço, entre no Dropbox da empresa e clique em Permitir:\n\n${url}\n`);
+  const codigo = await perguntar('Cole aqui o código que o Dropbox mostrar: ');
+
+  const r = await fetch('https://api.dropboxapi.com/oauth2/token', {
+    method: 'POST',
+    body: new URLSearchParams({ grant_type: 'authorization_code', code: codigo, client_id: appKey, code_verifier: verificador }),
+  });
+  if (!r.ok) throw new Error(`O Dropbox recusou o código: ${await r.text()}`);
+  const { access_token, refresh_token } = (await r.json()) as { access_token: string; refresh_token: string };
+
+  const conta = await fetch('https://api.dropboxapi.com/2/users/get_current_account', {
+    method: 'POST', headers: { Authorization: `Bearer ${access_token}` },
+  });
+  if (!conta.ok) throw new Error(`Não foi possível ler a conta: ${await conta.text()}`);
+  const { root_info } = (await conta.json()) as { root_info: { root_namespace_id: string; home_namespace_id: string } };
+
+  const raiz = await achaRaiz(access_token, [...new Set([root_info.root_namespace_id, root_info.home_namespace_id])]);
+  console.log(`\nPasta encontrada: ${raiz.caminho}\nSistemas nela: ${raiz.pastas.join(', ')}`);
+
+  const pasta = mkdtempSync(join(tmpdir(), 'painel-'));
+  try {
+    const arq = join(pasta, 'segredos.env');
+    writeFileSync(arq, [
+      `DROPBOX_APP_KEY="${appKey}"`, `DROPBOX_REFRESH_TOKEN="${refresh_token}"`,
+      `DROPBOX_ROOT="${raiz.caminho}"`, `DROPBOX_NAMESPACE="${raiz.namespace}"`,
+    ].join('\n'), { mode: 0o600 });
+    execSync(`npx supabase secrets set --yes --env-file "${arq}"`, { stdio: ['ignore', 'ignore', 'inherit'] });
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+  console.log('\nPronto. O painel lê o Dropbox em até 5 minutos e repete a cada 5 minutos.');
+}
+
+main().catch((e) => { console.error(`\n${(e as Error).message}`); process.exitCode = 1; }).finally(() => leitor.close());

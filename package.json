@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "conectar-dropbox": "node scripts/conectar-dropbox.ts",
     "publicar": "node scripts/publicar.mjs",
     "test:watch": "vitest"
   },

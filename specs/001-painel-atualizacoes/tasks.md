@@ -104,19 +104,19 @@ Projeto único na raiz: `src/`, `tests/`, `supabase/`, `.github/` (ver plan.md �
 
 ## Phase 6: User Story 3 - Versão nova vira referência sozinha (Priority: P2)
 
-**Goal**: `sync-dropbox` a cada 15 min.
+**Goal**: `sync-dropbox` a cada 5 min.
 **Independent Test**: quickstart cenários 4 e 10.
 
 ### Testes primeiro
 
-- [ ] T028 [P] [US3] Fixtures `tests/fixtures/dropbox-raiz.json` e `tests/fixtures/dropbox-scg-win.json` (inclui pastas `Doc`, `Outros Serviços` e os três `.7z` do print)
-- [ ] T029 [P] [US3] Teste de `versoesDaPasta(entries)` em `tests/lib/dropbox.test.ts`: ignora pastas e não-.7z, extrai 6.0.0.27 e 6.0.0.29 sem duplicar
+- [x] T028 [P] [US3] Fixtures `tests/fixtures/dropbox-raiz.json` e `tests/fixtures/dropbox-scg-win.json` (inclui pastas `Doc`, `Outros Serviços` e os três `.7z` do print)
+- [x] T029 [P] [US3] Teste de `versoesDaPasta(entries)` em `tests/lib/dropbox.test.ts`: ignora pastas e não-.7z, extrai 6.0.0.27 e 6.0.0.29 sem duplicar
 
 ### Implementação
 
-- [ ] T030 [US3] `src/lib/dropbox.ts` com `versoesDaPasta` até T029 passar
-- [ ] T031 [US3] Edge Function `supabase/functions/sync-dropbox/index.ts`: valida `CRON_SECRET`, renova token pelo refresh token, `list_folder` na raiz e em cada `sistemas.pasta_dropbox` ativo (com `Dropbox-API-Path-Root` se configurado), insere em `versoes` com `on conflict do nothing`, grava `sincronizacoes` (ok/erro)
-- [ ] T032 [US3] Migração `supabase/migrations/0005_cron_dropbox.sql`: `pg_cron` a cada 15 min chamando a função via `pg_net`, segredo lido do Vault
+- [x] T030 [US3] `src/lib/dropbox.ts` com `versoesDaPasta` até T029 passar
+- [x] T031 [US3] Edge Function `supabase/functions/sync-dropbox/index.ts`: valida `CRON_SECRET`, renova token pelo refresh token, `list_folder` na raiz e em cada `sistemas.pasta_dropbox` ativo (com `Dropbox-API-Path-Root` se configurado), insere em `versoes` com `on conflict do nothing`, grava `sincronizacoes` (ok/erro)
+- [x] T032 [US3] Migração `supabase/migrations/20261221000009_cron_dropbox.sql`: `pg_cron` a cada 5 min chamando a função via `pg_net`, segredo lido do Vault
 
 **Checkpoint**: publicar `6.0.0.30.7z` de teste muda a referência.
 

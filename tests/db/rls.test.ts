@@ -79,3 +79,13 @@ describe('regras das tabelas', () => {
     ).rejects.toThrow(/duplicate|unique/);
   });
 });
+
+describe('rotina do Dropbox', () => {
+  it('ninguém do site chama a rotina nem confere o segredo', async () => {
+    const banco = await criarBanco();
+    for (const papel of ['anon', 'authenticated'] as const) {
+      await expect(como(banco, papel, 'x@y.z', 'select chamar_sync_dropbox()')).rejects.toThrow(/permission denied/);
+      await expect(como(banco, papel, 'x@y.z', `select conferir_segredo_cron('a')`)).rejects.toThrow(/permission denied/);
+    }
+  });
+});

@@ -1,6 +1,6 @@
 // Transforma as linhas da "Divisão de clientes por técnico" em SQL de importação.
 // A importação é repetível: o id do cliente vem de uma chave estável (documento + fantasia),
-// atualiza os dados da lista e preserva o que foi feito no painel (versão marcada, hospedagem à mão, oculto).
+// atualiza os dados da lista e preserva o que foi feito no painel (versão marcada, técnico e hospedagem à mão, oculto).
 
 export interface LinhaLista {
   tecnico: string | null;
@@ -73,7 +73,7 @@ export function sqlImportacao(clientes: ClienteImportado[]): string {
   return [
     'begin;',
     `insert into public.clientes (id,nome,fantasia,cnpj,nuvem_auto,tecnico,grupo,observacao) values ${valores}`,
-    'on conflict (id) do update set nome=excluded.nome,fantasia=excluded.fantasia,cnpj=excluded.cnpj,nuvem_auto=excluded.nuvem_auto,tecnico=excluded.tecnico,grupo=excluded.grupo,observacao=excluded.observacao,sincronizado_em=now();',
+    'on conflict (id) do update set nome=excluded.nome,fantasia=excluded.fantasia,cnpj=excluded.cnpj,nuvem_auto=excluded.nuvem_auto,tecnico=case when clientes.tecnico_manual then clientes.tecnico else excluded.tecnico end,grupo=excluded.grupo,observacao=excluded.observacao,sincronizado_em=now();',
     "insert into public.instalacoes (cliente_id,sistema_id) select c.id,s.id from public.clientes c join public.sistemas s on s.nome='SCG-WIN' where not exists (select 1 from public.instalacoes i where i.cliente_id=c.id);",
     'commit;',
   ].join(' ');

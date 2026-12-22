@@ -42,3 +42,4 @@
 - Todas exigem e-mail liberado e gravam em `marcacoes` (`evento`).
 - Sistema com `pasta_dropbox` nula (CUMMINS) não é lido do Dropbox.
 - `marcar_situacao(p_instalacao_id, p_situacao)`: `atualizado` ou `sem_informacao` (desfaz), só em sistemas com `marcacao_simples` (todos menos SCG-WIN). `atualizado` guarda a última versão conhecida; sem versão conhecida (CUMMINS), liga `instalacoes.atualizado`.
+- `definir_tecnico(p_instalacao_id, p_tecnico)`: técnico responsável pelo cliente (vazio = sem técnico). Liga `clientes.tecnico_manual`, e a reimportação da lista passa a respeitar a escolha.

@@ -11,9 +11,11 @@ export interface ContextoMarcacao {
   linha: LinhaComStatus;
   conhecidas: string[];
   sistemas: Sistema[];
+  /** Nomes dos técnicos que já têm clientes. */
+  tecnicos: string[];
   autores: Map<string, string>;
   /** Chamado com a linha já atualizada pelo banco, para refletir na hora (o tempo real confirma depois). */
-  aoSalvar: (mudanca: { instalacao?: InstalacaoBanco; nuvemManual?: boolean | null; nuvem?: boolean | null }) => void;
+  aoSalvar: (mudanca: { instalacao?: InstalacaoBanco; nuvemManual?: boolean | null; nuvem?: boolean | null; tecnico?: string | null }) => void;
   /** Abre o quadro de novo, já com o sistema trocado, para marcar a versão. */
   reabrir: () => void;
 }
@@ -25,6 +27,8 @@ function mensagemErro(e: { message?: string; code?: string }): string {
   if (e.message?.includes('inexistente')) return 'Este cliente não existe mais. Recarregue a página.';
   return `Não foi possível salvar: ${e.message ?? 'erro desconhecido'}`;
 }
+
+const OUTRO = '__outro__';
 
 export function abrirMarcacao(ctx: ContextoMarcacao): void {
   const { linha: l, autores } = ctx;
@@ -68,8 +72,22 @@ export function abrirMarcacao(ctx: ContextoMarcacao): void {
   dlg.innerHTML = `
     <form method="dialog" class="fechar-form"><button class="fechar" aria-label="Fechar">×</button></form>
     <h2 id="marcacao-titulo">${esc(l.fantasia || l.nome)}</h2>
-    <p class="sub">${esc(formatarCnpj(l.cnpj))} ${l.fantasia ? `<br>${esc(l.nome)}` : ''}<br>${l.tecnico ? `Técnico: ${esc(l.tecnico)}` : 'Sem técnico'}${l.grupo ? `, grupo ${esc(l.grupo)}` : ''}</p>
+    <p class="sub">${esc(formatarCnpj(l.cnpj))} ${l.fantasia ? `<br>${esc(l.nome)}` : ''}${l.grupo ? `<br>Grupo ${esc(l.grupo)}` : ''}</p>
     ${l.observacao ? `<p class="obs">${esc(l.observacao)}</p>` : ''}
+
+    <section>
+      <h3><label for="tecnico-cliente">Técnico responsável</label></h3>
+      <select id="tecnico-cliente">
+        <option value="">Sem técnico</option>
+        ${ctx.tecnicos.map((t) => `<option value="${esc(t)}" ${t === l.tecnico ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+        <option value="${OUTRO}">Outro técnico…</option>
+      </select>
+      <form class="outra-versao outro-tecnico" hidden>
+        <label for="tecnico-novo">Nome</label>
+        <input id="tecnico-novo" maxlength="60" autocomplete="off" />
+        <button type="submit">Salvar técnico</button>
+      </form>
+    </section>
 
     <section>
       <h3>Sistema do cliente</h3>
@@ -111,7 +129,7 @@ ${sistema?.marcacao_simples ? simples : porVersao}
   dlg.showModal();
 
   const msg = dlg.querySelector<HTMLParagraphElement>('.mensagem')!;
-  const ocupado = (sim: boolean) => dlg.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button:not(.fechar), [data-marca]').forEach((b) => (b.disabled = sim));
+  const ocupado = (sim: boolean) => dlg.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button:not(.fechar), [data-marca], #tecnico-cliente').forEach((b) => (b.disabled = sim));
 
   async function salvarVersao(versao: string) {
     if (!versaoValida(versao)) { msg.textContent = mensagemErro({ message: 'versao_invalida' }); return; }
@@ -147,6 +165,36 @@ ${sistema?.marcacao_simples ? simples : porVersao}
     dlg.close();
     ctx.reabrir();
   }
+
+  const selTecnico = dlg.querySelector<HTMLSelectElement>('#tecnico-cliente')!;
+  const formTecnico = dlg.querySelector<HTMLFormElement>('.outro-tecnico')!;
+  let tecnicoAtual = l.tecnico ?? '';
+
+  async function salvarTecnico(nome: string) {
+    ocupado(true);
+    msg.textContent = 'Salvando…';
+    const { data, error } = await supabase.rpc('definir_tecnico', { p_instalacao_id: l.instalacaoId, p_tecnico: nome });
+    ocupado(false);
+    if (error) { selTecnico.value = tecnicoAtual; msg.textContent = mensagemErro(error); return; }
+    tecnicoAtual = data.tecnico ?? '';
+    if (![...selTecnico.options].some((o) => o.value === tecnicoAtual)) selTecnico.add(new Option(tecnicoAtual, tecnicoAtual), selTecnico.options.length - 1);
+    selTecnico.value = tecnicoAtual;
+    formTecnico.hidden = true;
+    ctx.aoSalvar({ tecnico: data.tecnico });
+    msg.textContent = 'Técnico salvo.';
+  }
+
+  selTecnico.addEventListener('change', () => {
+    formTecnico.hidden = selTecnico.value !== OUTRO;
+    if (formTecnico.hidden) void salvarTecnico(selTecnico.value);
+    else formTecnico.querySelector('input')!.focus();
+  });
+  formTecnico.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const nome = formTecnico.querySelector('input')!.value.trim();
+    if (nome) void salvarTecnico(nome);
+    else msg.textContent = 'Digite o nome do técnico.';
+  });
 
   async function salvarMarca(caixa: HTMLInputElement) {
     const valor = caixa.checked;
@@ -184,7 +232,7 @@ ${sistema?.marcacao_simples ? simples : porVersao}
     const caixa = ev.target as HTMLInputElement;
     if (caixa.dataset.marca) void salvarMarca(caixa);
   });
-  dlg.querySelector<HTMLFormElement>('.outra-versao')?.addEventListener('submit', (ev) => {
+  dlg.querySelector<HTMLFormElement>('.outra-versao:not(.outro-tecnico)')?.addEventListener('submit', (ev) => {
     ev.preventDefault();
     void salvarVersao(dlg.querySelector<HTMLInputElement>('#versao-livre')!.value.trim());
   });

@@ -68,8 +68,19 @@ describe('sistemas do cliente', () => {
     expect(await rpc(`definir_sistema(${id}, ${await sistema('OPTIMUS')}::smallint)`)).toMatchObject({ atualizado: false });
   });
 
+  it('define o técnico, reaproveita o nome existente e a reimportação respeita', async () => {
+    const def = (t: string | null) => como<{ tecnico: string | null }>(db, 'authenticated', LIBERADO, `select * from definir_tecnico(${id}, ${t === null ? 'null' : `'${t}'`})`).then((r) => r[0].tecnico);
+    expect(await def('  beatriz ')).toBe('Beatriz');
+    expect(await historico()).toEqual([]);
+    expect(await def('Gustavo  Silva')).toBe('Gustavo Silva');
+    await db.exec(sqlImportacao(clientesDaLista(lista)));
+    expect((await db.query('select tecnico from clientes')).rows).toEqual([{ tecnico: 'Gustavo Silva' }]);
+    expect(await def(null)).toBeNull();
+    expect(await historico()).toEqual(['Técnico: Beatriz para Gustavo Silva', 'Técnico: Gustavo Silva para sem técnico']);
+  });
+
   it('recusa quem não está liberado', async () => {
-    for (const f of [`marcar_zenthor(${id})`, `marcar_situacao(${id}, 'atualizado')`, `definir_sistema(${id}, 1::smallint)`, `definir_marca(${id}, 'danfe_novo', true)`]) {
+    for (const f of [`marcar_zenthor(${id})`, `marcar_situacao(${id}, 'atualizado')`, `definir_tecnico(${id}, 'X')`, `definir_sistema(${id}, 1::smallint)`, `definir_marca(${id}, 'danfe_novo', true)`]) {
       await expect(rpc(f, 'intruso@x.com')).rejects.toThrow(/nao_autorizado/);
     }
   });

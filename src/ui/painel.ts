@@ -306,6 +306,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
       linha,
       conhecidas: versoesPorSistema(e.dados).get(linha.sistemaId) ?? [],
       sistemas: e.dados.sistemas,
+      tecnicos: [...new Set(e.linhas.flatMap((l) => l.tecnico ?? []))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
       autores: e.autores,
       reabrir: () => abrir(instalacaoId),
       aoSalvar: (m) => aplicar((d) => {
@@ -314,6 +315,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
             const i = m.instalacao;
             Object.assign(x, camposDaInstalacao(i, d.sistemas.find((s) => s.id === i.sistema_id)?.nome ?? x.sistema));
           }
+          if (x.clienteId === linha.clienteId && m.tecnico !== undefined) x.tecnico = m.tecnico;
           if (x.clienteId === linha.clienteId && m.nuvem !== undefined) { x.nuvem = m.nuvem; x.nuvemManual = m.nuvemManual ?? null; }
         }
       }),

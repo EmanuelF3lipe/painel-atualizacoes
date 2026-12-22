@@ -28,8 +28,14 @@ async function achaRaiz(token: string, namespaces: string[]) {
     const r = await tentar(c);
     if (r) return r;
   }
+  const naRaiz = new Set<string>();
+  for (const n of namespaces) {
+    for (const e of await apiDropbox(token, n).listar('')) if (e['.tag'] === 'folder') naRaiz.add(e.name);
+  }
+  console.log(`\nNão achei a pasta APS/Versões nesta conta. Pastas que ela tem: ${[...naRaiz].join(', ') || 'nenhuma'}`);
   for (;;) {
-    const c = await perguntar('\nNão achei a pasta APS/Versões. Digite o caminho dela no Dropbox (ex.: /Empresa/APS/Versões): ');
+    const c = await perguntar('\nSe a conta estiver errada, aperte Enter para sair. Senão, digite o caminho (ex.: /Empresa/APS/Versões): ');
+    if (!c) throw new Error('Nada foi gravado. Rode de novo e entre com o login do Dropbox da empresa.');
     const r = await tentar(`/${c.replace(/^\/+|\/+$/g, '')}`);
     if (r) return r;
     console.log('Essa pasta não existe ou não tem a subpasta SCG-WIN.');
@@ -45,8 +51,10 @@ async function main() {
     client_id: appKey, response_type: 'code', token_access_type: 'offline', code_challenge_method: 'S256',
     code_challenge: createHash('sha256').update(verificador).digest('base64url'),
     scope: 'account_info.read files.metadata.read',
+    // Sempre pede o login: o navegador costuma estar na conta pessoal, e a pasta é da empresa.
+    force_reauthentication: 'true',
   })}`;
-  console.log(`\nAbra este endereço, entre no Dropbox da empresa e clique em Permitir:\n\n${url}\n`);
+  console.log(`\nAbra este endereço, entre com o login do Dropbox DA EMPRESA (não o seu) e clique em Permitir:\n\n${url}\n`);
   const codigo = await perguntar('Cole aqui o código que o Dropbox mostrar: ');
 
   const r = await fetch('https://api.dropboxapi.com/oauth2/token', {
@@ -60,7 +68,9 @@ async function main() {
     method: 'POST', headers: { Authorization: `Bearer ${access_token}` },
   });
   if (!conta.ok) throw new Error(`Não foi possível ler a conta: ${await conta.text()}`);
-  const { root_info } = (await conta.json()) as { root_info: { root_namespace_id: string; home_namespace_id: string } };
+  const { email, root_info } = (await conta.json()) as { email: string; root_info: { root_namespace_id: string; home_namespace_id: string } };
+
+  console.log(`\nConta conectada: ${email}`);
 
   const raiz = await achaRaiz(access_token, [...new Set([root_info.root_namespace_id, root_info.home_namespace_id])]);
   console.log(`\nPasta encontrada: ${raiz.caminho}\nSistemas nela: ${raiz.pastas.join(', ')}`);

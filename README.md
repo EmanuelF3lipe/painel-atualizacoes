@@ -41,7 +41,7 @@ Gera o site com as variáveis do `.env.local` e envia para o ramo `gh-pages`.
 
 1. Em https://www.dropbox.com/developers/apps, crie um app *Scoped access*, *Full Dropbox*, e marque em
    *Permissions* apenas `files.metadata.read` (só nomes de arquivos).
-2. `npm run conectar-dropbox`
+2. `npm run conectar-dropbox` (aceita o link compartilhado da pasta ou o login da conta dona dela)
 
 A Edge Function `sync-dropbox` lê a pasta a cada 5 minutos. Para republicá-la depois de mudar o código:
 `npx supabase functions deploy sync-dropbox --no-verify-jwt --use-api`

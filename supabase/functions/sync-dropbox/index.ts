@@ -1,7 +1,7 @@
 // Lê as versões publicadas no Dropbox e grava as novas em `versoes`. Chamada pelo pg_cron.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { apiDropbox, tokenDeAcesso } from '../../../src/lib/dropbox-api.ts';
-import { lerVersoesDoDropbox, type SistemaDropbox } from '../../../src/lib/dropbox.ts';
+import { apiDePastaUnica, lerVersoesDoDropbox, type SistemaDropbox } from '../../../src/lib/dropbox.ts';
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } });
@@ -26,8 +26,13 @@ Deno.serve(async (req) => {
     if (error) throw new Error(error.message);
 
     const token = await tokenDeAcesso({ appKey, refreshToken });
-    const api = apiDropbox(token, Deno.env.get('DROPBOX_NAMESPACE') || undefined);
-    const lido = await lerVersoesDoDropbox(api, Deno.env.get('DROPBOX_ROOT') || '/APS/Versões', sistemas as SistemaDropbox[]);
+    const link = Deno.env.get('DROPBOX_LINK') || undefined;
+    const unica = Deno.env.get('DROPBOX_PASTA_UNICA');
+    const daConta = apiDropbox(token, { link, namespace: Deno.env.get('DROPBOX_NAMESPACE') || undefined });
+    const api = unica ? apiDePastaUnica(daConta, unica) : daConta;
+    // Com link, os caminhos são relativos a ele.
+    const raiz = Deno.env.get('DROPBOX_ROOT') || (link ? '' : '/APS/Versões');
+    const lido = await lerVersoesDoDropbox(api, raiz, sistemas as SistemaDropbox[]);
 
     let novas: { sistema_id: number; versao: string }[] = [];
     if (lido.versoes.length) {

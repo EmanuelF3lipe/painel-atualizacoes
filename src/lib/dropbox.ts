@@ -35,6 +35,11 @@ export function versoesDaPasta(entradas: EntradaDropbox[]): { versao: string; ar
     .map(([versao, arquivo]) => ({ versao, arquivo }));
 }
 
+/** Quando o link abre direto na pasta de um sistema, faz ela aparecer como subpasta com o nome do sistema. */
+export function apiDePastaUnica(api: ApiDropbox, nome: string): ApiDropbox {
+  return { listar: async (caminho) => (caminho === '' ? [{ '.tag': 'folder', name: nome }] : api.listar('')) };
+}
+
 const chave = (s: string) => s.trim().toLowerCase();
 
 export async function lerVersoesDoDropbox(api: ApiDropbox, raiz: string, sistemas: SistemaDropbox[]) {

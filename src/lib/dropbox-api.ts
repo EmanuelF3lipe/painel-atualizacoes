@@ -5,8 +5,6 @@ import { listarComPaginas, type ApiDropbox, type PaginaDropbox } from './dropbox
 export interface CredenciaisDropbox {
   appKey: string;
   refreshToken: string;
-  /** Namespace da pasta (contas de equipe); vazio = pasta pessoal. */
-  namespace?: string;
 }
 
 type Buscar = typeof fetch;
@@ -31,7 +29,10 @@ export async function tokenDeAcesso(c: CredenciaisDropbox, buscar: Buscar = fetc
   return ((await r.json()) as { access_token: string }).access_token;
 }
 
-export function apiDropbox(token: string, namespace?: string, buscar: Buscar = fetch): ApiDropbox {
+/** De onde ler: namespace (pasta de equipe) ou link compartilhado (caminhos relativos a ele); nada = pasta pessoal. */
+export interface OrigemDropbox { namespace?: string; link?: string }
+
+export function apiDropbox(token: string, { namespace, link }: OrigemDropbox = {}, buscar: Buscar = fetch): ApiDropbox {
   const chamar = async (rota: string, corpo: unknown, oQue: string): Promise<PaginaDropbox> => {
     const r = await buscar(`https://api.dropboxapi.com/2/files/${rota}`, {
       method: 'POST',
@@ -47,8 +48,8 @@ export function apiDropbox(token: string, namespace?: string, buscar: Buscar = f
   };
   return {
     listar: (caminho) => listarComPaginas(
-      () => chamar('list_folder', { path: caminho }, `não foi possível ler a pasta ${caminho}`),
-      (cursor) => chamar('list_folder/continue', { cursor }, `não foi possível ler a pasta ${caminho}`),
+      () => chamar('list_folder', { path: caminho, ...(link ? { shared_link: { url: link } } : {}) }, `não foi possível ler a pasta ${caminho || 'principal'}`),
+      (cursor) => chamar('list_folder/continue', { cursor }, `não foi possível ler a pasta ${caminho || 'principal'}`),
     ),
   };
 }

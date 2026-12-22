@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apiDropbox, tokenDeAcesso } from '../../src/lib/dropbox-api.ts';
+import { apiDePastaUnica, lerVersoesDoDropbox } from '../../src/lib/dropbox.ts';
 
 function falso(respostas: { status?: number; corpo: unknown }[]) {
   const chamadas: { url: string; init: RequestInit }[] = [];
@@ -30,7 +31,7 @@ describe('Dropbox: leitura de pasta', () => {
       { corpo: { entries: [{ '.tag': 'file', name: 'a.7z' }], cursor: 'c1', has_more: true } },
       { corpo: { entries: [{ '.tag': 'file', name: 'b.7z' }], cursor: 'c2', has_more: false } },
     ]);
-    const r = await apiDropbox('t', '123', f.buscar).listar('/APS/Versões');
+    const r = await apiDropbox('t', { namespace: '123' }, f.buscar).listar('/APS/Versões');
     expect(r.map((e) => e.name)).toEqual(['a.7z', 'b.7z']);
     expect(f.chamadas[1].init.body).toBe('{"cursor":"c1"}');
     expect((f.chamadas[0].init.headers as Record<string, string>)['Dropbox-API-Path-Root']).toBe('{".tag":"namespace_id","namespace_id":"123"}');
@@ -38,6 +39,27 @@ describe('Dropbox: leitura de pasta', () => {
 
   it('diz qual pasta falhou', async () => {
     const f = falso([{ status: 409, corpo: { error_summary: 'path/not_found/..' } }]);
-    await expect(apiDropbox('t', '', f.buscar).listar('/X')).rejects.toThrow('não foi possível ler a pasta /X (409): path/not_found/..');
+    await expect(apiDropbox('t', {}, f.buscar).listar('/X')).rejects.toThrow('não foi possível ler a pasta /X (409): path/not_found/..');
+  });
+});
+
+describe('Dropbox: link compartilhado', () => {
+  const link = 'https://www.dropbox.com/scl/fo/exemplo?rlkey=x&dl=0';
+  const sistemas = [{ id: 1, pasta_dropbox: 'SCG-WIN', ativo: true }];
+  const arquivos = { corpo: { entries: [{ '.tag': 'file', name: 'ScgWin_6.0.0.30.7z' }], cursor: 'c', has_more: false } };
+
+  it('lê as subpastas a partir do link', async () => {
+    const f = falso([{ corpo: { entries: [{ '.tag': 'folder', name: 'SCG-WIN' }], cursor: 'c', has_more: false } }, arquivos]);
+    const r = await lerVersoesDoDropbox(apiDropbox('t', { link }, f.buscar), '', sistemas);
+    expect(r.versoes).toEqual([{ sistema_id: 1, versao: '6.0.0.30', arquivo: 'ScgWin_6.0.0.30.7z' }]);
+    expect(JSON.parse(String(f.chamadas[1].init.body))).toEqual({ path: '/SCG-WIN', shared_link: { url: link } });
+  });
+
+  it('aceita link que abre direto na pasta do sistema', async () => {
+    const f = falso([arquivos]);
+    const r = await lerVersoesDoDropbox(apiDePastaUnica(apiDropbox('t', { link }, f.buscar), 'SCG-WIN'), '', sistemas);
+    expect(r.versoes.map((v) => v.versao)).toEqual(['6.0.0.30']);
+    expect(r.sistemasSemPasta).toEqual([]);
+    expect(JSON.parse(String(f.chamadas[0].init.body)).path).toBe('');
   });
 });

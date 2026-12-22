@@ -141,3 +141,9 @@ describe('Zenthor e marcas fiscais', () => {
     expect(ids(filtrar(ls, { marca: 'com_danfe' }))).toEqual([32]);
   });
 });
+
+it('atualizado sem versão conhecida conta como atualizado e não como sem informação', () => {
+  const ls = montarLinhas([base({ instalacaoId: 40, sistemaId: 9, versao: null, atualizado: true }), base({ instalacaoId: 41, sistemaId: 9, versao: null })], versoes);
+  expect(ids(filtrar(ls, { status: 'atualizado' }))).toEqual([40]);
+  expect(ids(filtrar(ls, { versao: null }))).toEqual([41]);
+});

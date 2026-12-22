@@ -37,6 +37,34 @@ export function abrirMarcacao(ctx: ContextoMarcacao): void {
   const hosp = l.nuvemManual == null ? 'auto' : l.nuvemManual ? 'nuvem' : 'local';
   const autoTexto = l.nuvemManual == null ? ` (${l.nuvem == null ? 'a definir' : l.nuvem ? 'Nuvem' : 'Local'})` : '';
 
+  const marcada = l.marcadoEm ? `, marcada ${esc(haQuanto(l.marcadoEm))} por ${esc(autores.get(l.marcadoPor ?? '') ?? l.marcadoPor)}` : '';
+  const st = l.resultado.status;
+  const hoje = st === 'migrar_zenthor' ? 'Migrar pra Zenthor' : st === 'atualizado' ? 'Atualizado' : l.versao ? `Desatualizado (está na ${esc(l.versao)})` : 'sem informação';
+  /** Fora do SCG-WIN: dois botões, sem escolher versão. Clicar no que está marcado desfaz. */
+  const simples = `
+      <h3>Situação do ${esc(l.sistema)}</h3>
+      <p class="sub">Hoje: <strong>${hoje}</strong>${marcada}</p>
+      <div class="opcoes-versao">
+        <button type="button" class="op-atualizado" data-situacao aria-pressed="${st === 'atualizado'}">Atualizado</button>
+        ${sistema?.migra_zenthor ? `<button type="button" class="op-zenthor" data-zenthor aria-pressed="${st === 'migrar_zenthor'}">Migrar pra Zenthor</button>` : ''}
+      </div>
+      <p class="sub">Clique de novo no botão marcado para desfazer.</p>`;
+  const porVersao = `
+      <h3>Versão do ${esc(l.sistema)} instalada</h3>
+      <p class="sub">Hoje: <strong>${esc(l.versao ?? 'sem informação')}</strong>${marcada}</p>
+      <div class="opcoes-versao">
+        ${versoes.length
+          ? versoes.map((v, i) => `<button type="button" data-versao="${esc(v)}" ${v === l.versao ? 'aria-current="true"' : ''}>
+              ${esc(v)}${i === 0 ? ' <span class="etiqueta">última</span>' : ''}</button>`).join('')
+          : '<p class="sub">Nenhuma versão publicada encontrada no Dropbox para este sistema.</p>'}
+      </div>
+      <form class="outra-versao">
+        <label for="versao-livre">Outra versão</label>
+        <input id="versao-livre" inputmode="decimal" placeholder="6.0.0.29" autocomplete="off" />
+        <button type="submit">Salvar versão</button>
+      </form>
+`;
+
   dlg.innerHTML = `
     <form method="dialog" class="fechar-form"><button class="fechar" aria-label="Fechar">×</button></form>
     <h2 id="marcacao-titulo">${esc(l.fantasia || l.nome)}</h2>
@@ -52,20 +80,7 @@ export function abrirMarcacao(ctx: ContextoMarcacao): void {
     </section>
 
     <section>
-      <h3>Versão do ${esc(l.sistema)} instalada</h3>
-      <p class="sub">Hoje: <strong>${l.migrarZenthor ? `Migrar pra Zenthor${l.versao ? ` (está na ${esc(l.versao)})` : ''}` : esc(l.versao ?? 'sem informação')}</strong>${l.marcadoEm ? `, marcada ${esc(haQuanto(l.marcadoEm))} por ${esc(autores.get(l.marcadoPor ?? '') ?? l.marcadoPor)}` : ''}</p>
-      <div class="opcoes-versao">
-        ${versoes.length
-          ? versoes.map((v, i) => `<button type="button" data-versao="${esc(v)}" ${v === l.versao && !l.migrarZenthor ? 'aria-current="true"' : ''}>
-              ${esc(v)}${i === 0 ? ' <span class="etiqueta">última</span>' : ''}</button>`).join('')
-          : '<p class="sub">Nenhuma versão publicada encontrada no Dropbox para este sistema.</p>'}
-        ${sistema?.migra_zenthor ? `<button type="button" class="op-zenthor" data-zenthor ${l.migrarZenthor ? 'aria-current="true"' : ''}>Migrar pra Zenthor</button>` : ''}
-      </div>
-      <form class="outra-versao">
-        <label for="versao-livre">Outra versão</label>
-        <input id="versao-livre" inputmode="decimal" placeholder="6.0.0.29" autocomplete="off" />
-        <button type="submit">Salvar versão</button>
-      </form>
+${sistema?.marcacao_simples ? simples : porVersao}
     </section>
 
     <section>
@@ -109,10 +124,12 @@ export function abrirMarcacao(ctx: ContextoMarcacao): void {
     dlg.close();
   }
 
-  async function salvarZenthor() {
+  async function salvarSituacao(rpc: 'marcar_situacao' | 'marcar_zenthor', desfazer: boolean) {
     ocupado(true);
     msg.textContent = 'Salvando…';
-    const { data, error } = await supabase.rpc('marcar_zenthor', { p_instalacao_id: l.instalacaoId });
+    const { data, error } = rpc === 'marcar_zenthor' && !desfazer
+      ? await supabase.rpc('marcar_zenthor', { p_instalacao_id: l.instalacaoId })
+      : await supabase.rpc('marcar_situacao', { p_instalacao_id: l.instalacaoId, p_situacao: desfazer ? 'sem_informacao' : 'atualizado' });
     ocupado(false);
     if (error) { msg.textContent = mensagemErro(error); return; }
     ctx.aoSalvar({ instalacao: data });
@@ -158,7 +175,8 @@ export function abrirMarcacao(ctx: ContextoMarcacao): void {
     const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!b) return;
     if (b.dataset.novoSistema) void salvarSistema(Number(b.dataset.novoSistema));
-    else if (b.dataset.zenthor !== undefined) void salvarZenthor();
+    else if (b.dataset.zenthor !== undefined) void salvarSituacao('marcar_zenthor', st === 'migrar_zenthor');
+    else if (b.dataset.situacao !== undefined) void salvarSituacao('marcar_situacao', st === 'atualizado');
     else if (b.dataset.versao) void salvarVersao(b.dataset.versao);
     else if (b.dataset.hosp) void salvarHospedagem(b.dataset.hosp as 'auto' | 'local' | 'nuvem');
   });
@@ -166,7 +184,7 @@ export function abrirMarcacao(ctx: ContextoMarcacao): void {
     const caixa = ev.target as HTMLInputElement;
     if (caixa.dataset.marca) void salvarMarca(caixa);
   });
-  dlg.querySelector<HTMLFormElement>('.outra-versao')!.addEventListener('submit', (ev) => {
+  dlg.querySelector<HTMLFormElement>('.outra-versao')?.addEventListener('submit', (ev) => {
     ev.preventDefault();
     void salvarVersao(dlg.querySelector<HTMLInputElement>('#versao-livre')!.value.trim());
   });

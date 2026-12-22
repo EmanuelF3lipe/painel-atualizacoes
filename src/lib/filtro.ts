@@ -13,6 +13,8 @@ export interface Linha {
   grupo?: string | null;
   observacao?: string | null;
   migrarZenthor?: boolean;
+  /** Marcado como atualizado num sistema sem versão conhecida (CUMMINS). */
+  atualizado?: boolean;
   politicaFiscal?: boolean;
   danfeNovo?: boolean;
   sistemaId: number;
@@ -65,6 +67,8 @@ export function montarLinhas(
     ...l,
     resultado: l.migrarZenthor
       ? { status: 'migrar_zenthor' as const }
+      : l.atualizado
+      ? { status: 'atualizado' as const }
       : calcularStatus(l.versao, versoesPorSistema.get(l.sistemaId) ?? [], alvoPorSistema.get(l.sistemaId)),
     chave: normalizar(`${l.nome} ${l.fantasia ?? ''} ${l.grupo ?? ''}`),
   }));
@@ -80,7 +84,7 @@ export function filtrar(linhas: LinhaComStatus[], c: Criterios): LinhaComStatus[
     if (c.hospedagem && c.hospedagem !== hospedagemDe(l.nuvem)) return false;
     if (c.marca && !TEM_MARCA[c.marca](l)) return false;
     if (c.tecnico !== undefined && (l.tecnico ?? null) !== c.tecnico) return false;
-    if (c.versao !== undefined && (l.migrarZenthor || l.versao !== c.versao)) return false;
+    if (c.versao !== undefined && (l.migrarZenthor || l.atualizado || l.versao !== c.versao)) return false;
     if (texto) {
       if (pareceCnpj) return (l.cnpj ?? '').includes(digitos);
       return l.chave.includes(texto);

@@ -41,3 +41,4 @@
 - `definir_marca(p_instalacao_id, p_marca, p_valor)`: `politica_fiscal` ou `danfe_novo`.
 - Todas exigem e-mail liberado e gravam em `marcacoes` (`evento`).
 - Sistema com `pasta_dropbox` nula (CUMMINS) não é lido do Dropbox.
+- `marcar_situacao(p_instalacao_id, p_situacao)`: `atualizado` ou `sem_informacao` (desfaz), só em sistemas com `marcacao_simples` (todos menos SCG-WIN). `atualizado` guarda a última versão conhecida; sem versão conhecida (CUMMINS), liga `instalacoes.atualizado`.

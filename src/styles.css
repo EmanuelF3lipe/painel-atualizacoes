@@ -402,7 +402,9 @@ dialog.marcacao::backdrop { background: rgba(5, 8, 14, 0.7); }
 .st-migrar_zenthor .marca { background: var(--acao-fundo); }
 .st-migrar_zenthor .situacao { color: var(--acao); }
 .opcoes-versao .op-zenthor { border-color: var(--acao-fundo); color: var(--acao); }
-.opcoes-versao .op-zenthor[aria-current='true'] { background: var(--acao-fundo); color: #0b1020; }
+.opcoes-versao .op-zenthor[aria-pressed='true'] { background: var(--acao-fundo); color: #0b1020; }
+.opcoes-versao .op-atualizado { border-color: var(--ok); color: #6fdba6; }
+.opcoes-versao .op-atualizado[aria-pressed='true'] { background: var(--ok); color: #08130d; }
 .fiscal .selo { display: block; width: max-content; margin-bottom: 0.2rem; padding: 0 0.45rem; border: 1px solid var(--ok); border-radius: 999px; color: #6fdba6; font-size: 0.78rem; white-space: nowrap; }
 .marca-fiscal { display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0; cursor: pointer; }
 .marca-fiscal input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--acao-fundo); }

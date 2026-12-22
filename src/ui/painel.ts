@@ -123,8 +123,10 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
   const migrar = todas.length - doSistema.length;
   const total = doSistema.length;
 
+  const simples = e.dados.sistemas.find((s) => s.id === sistemaId)?.marcacao_simples;
+  const semVersao = doSistema.filter((l) => l.atualizado).length;
   const contagem = new Map<string | null, number>();
-  for (const l of doSistema) contagem.set(l.versao, (contagem.get(l.versao) ?? 0) + 1);
+  for (const l of doSistema) if (!l.atualizado) contagem.set(l.versao, (contagem.get(l.versao) ?? 0) + 1);
   const instaladas = ordenarVersoes([...contagem.keys()].filter((v): v is string => v != null));
 
   const publicada = e.dados.versoes
@@ -132,7 +134,7 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
     .map((v) => v.vista_em)[0] ?? null;
 
   const segmentos = instaladas.map((v) => {
-    const r = doSistema.find((l) => l.versao === v)!.resultado;
+    const r = doSistema.find((l) => l.versao === v && !l.atualizado)!.resultado;
     const nivel = r.status === 'atualizado' ? 0 : Math.min(r.atras ?? 4, 4);
     const classe = r.status === 'atrasado' ? 'nivel-atrasado' : nivel === 0 ? 'nivel-0' : `nivel-${nivel}`;
     return { versao: v as string | null, n: contagem.get(v)!, classe, rotulo: `${v}: ${contagem.get(v)} (${textoSituacao(r).toLowerCase()})` };
@@ -142,7 +144,11 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
   }
 
   const ativo = e.criterios.sistemaId === sistemaId;
-  const zenthorAtivo = ativo && e.criterios.status === 'migrar_zenthor';
+  const segmentoStatus = (status: string, classe: string, rotulo: string, n: number) => {
+    const sel = ativo && e.criterios.status === status;
+    return `<button type="button" class="seg ${classe}${sel ? ' selecionado' : ''}" style="flex-grow:${n}" data-seg-sistema="${sistemaId}" data-seg-status="${status}"
+      title="${rotulo}: ${n}" aria-pressed="${sel}"><span>${n / todas.length > 0.06 ? rotulo : ''}</span></button>`;
+  };
   const atualizados = doSistema.filter((l) => l.resultado.status === 'atualizado').length;
   const pctUltima = pct(atualizados, total);
 
@@ -152,10 +158,11 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
         <h2>${esc(nome)}</h2>
         <p>${conhecidas[0]
           ? `Última versão <strong>${esc(conhecidas[0])}</strong>, vista no Dropbox ${esc(haQuanto(publicada))}.`
-          : 'Nenhuma versão encontrada no Dropbox ainda.'}</p>
-        <p class="regua-pct"><strong>${pctUltima}%</strong> na última versão (${atualizados} de ${total})</p>
+          : simples ? 'Sem pasta no Dropbox: a situação é marcada à mão.' : 'Nenhuma versão encontrada no Dropbox ainda.'}</p>
+        <p class="regua-pct"><strong>${pctUltima}%</strong> ${simples ? 'atualizados' : 'na última versão'} (${atualizados} de ${total})</p>
       </div>
       <div class="barra" role="group">
+        ${semVersao ? segmentoStatus('atualizado', 'nivel-0', 'Atualizado', semVersao) : ''}
         ${segmentos.map((s) => {
           const selecionado = ativo && e.criterios.versao === s.versao;
           return `<button type="button" class="seg ${s.classe}${selecionado ? ' selecionado' : ''}"
@@ -163,8 +170,7 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
             title="${esc(s.rotulo)}" aria-pressed="${selecionado}">
             <span>${s.n / todas.length > 0.06 ? esc(s.versao ?? 'sem info') : ''}</span></button>`;
         }).join('')}
-        ${migrar ? `<button type="button" class="seg zenthor${zenthorAtivo ? ' selecionado' : ''}" style="flex-grow:${migrar}" data-zenthor="${sistemaId}"
-          title="Migrar pra Zenthor: ${migrar}" aria-pressed="${zenthorAtivo}"><span>${migrar / todas.length > 0.06 ? 'Zenthor' : ''}</span></button>` : ''}
+        ${migrar ? segmentoStatus('migrar_zenthor', 'zenthor', 'Migrar pra Zenthor', migrar) : ''}
       </div>
     </section>`;
 }
@@ -331,11 +337,12 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
     if (alvo.dataset.hospedagem !== undefined) c.hospedagem = (alvo.dataset.hospedagem || undefined) as Criterios['hospedagem'];
     else if (alvo.dataset.status !== undefined) c.status = (alvo.dataset.status || undefined) as Criterios['status'];
     else if (alvo.dataset.limpar !== undefined) { delete c.sistemaId; delete c.versao; }
-    else if (alvo.dataset.zenthor) {
-      const id = Number(alvo.dataset.zenthor);
-      const estava = c.sistemaId === id && c.status === 'migrar_zenthor';
+    else if (alvo.dataset.segSistema) {
+      const id = Number(alvo.dataset.segSistema);
+      const status = alvo.dataset.segStatus as Criterios['status'];
+      const estava = c.sistemaId === id && c.status === status;
       delete c.versao;
-      if (estava) { delete c.sistemaId; delete c.status; } else { c.sistemaId = id; c.status = 'migrar_zenthor'; }
+      if (estava) { delete c.sistemaId; delete c.status; } else { c.sistemaId = id; c.status = status; }
     } else if (alvo.dataset.sistema) {
       const sistemaId = Number(alvo.dataset.sistema);
       const versao = alvo.dataset.versao || null;

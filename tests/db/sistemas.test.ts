@@ -5,7 +5,7 @@ import { clientesDaLista, sqlImportacao, type LinhaLista } from '../../src/lib/i
 
 const LIBERADO = 'suporte@aps.teste';
 const lista: LinhaLista[] = [{ tecnico: 'Beatriz', grupo: '', razao: 'ALFA LTDA', fantasia: 'ALFA', cnpj: '11222333000144', tipo: 'LOCAL' }];
-interface Inst { sistema_id: number; versao: string | null; migrar_zenthor: boolean; politica_fiscal: boolean; danfe_novo: boolean; marcado_por: string | null }
+interface Inst { atualizado: boolean; sistema_id: number; versao: string | null; migrar_zenthor: boolean; politica_fiscal: boolean; danfe_novo: boolean; marcado_por: string | null }
 
 let db: PGlite;
 let id: number;
@@ -49,8 +49,27 @@ describe('sistemas do cliente', () => {
     await expect(rpc(`definir_marca(${id}, 'oculto', true)`)).rejects.toThrow(/marca_invalida/);
   });
 
+  it('"Atualizado" guarda a última versão, desfaz e só vale fora do SCG-WIN', async () => {
+    await expect(rpc(`marcar_situacao(${id}, 'atualizado')`)).rejects.toThrow(/sistema_exige_versao/);
+    const corpore = await sistema('CORPORE');
+    await db.exec(`insert into versoes (sistema_id, versao, arquivo) values (${corpore}, '6.9.0.0', 'a'), (${corpore}, '6.22.4.0', 'b')`);
+    await rpc(`definir_sistema(${id}, ${corpore}::smallint)`);
+    await rpc(`marcar_zenthor(${id})`);
+    expect(await rpc(`marcar_situacao(${id}, 'atualizado')`)).toMatchObject({ versao: '6.22.4.0', atualizado: false, migrar_zenthor: false, marcado_por: LIBERADO });
+    expect(await rpc(`marcar_situacao(${id}, 'sem_informacao')`)).toMatchObject({ versao: null, atualizado: false, marcado_por: null });
+    expect((await historico()).slice(-2)).toEqual(['Atualizado (6.22.4.0)', 'Marcação desfeita']);
+  });
+
+  it('CUMMINS, sem versão conhecida: marca, desfaz e perde a marca ao trocar de sistema', async () => {
+    await rpc(`definir_sistema(${id}, ${await sistema('CUMMINS')}::smallint)`);
+    expect(await rpc(`marcar_situacao(${id}, 'atualizado')`)).toMatchObject({ versao: null, atualizado: true });
+    expect(await rpc(`marcar_situacao(${id}, 'sem_informacao')`)).toMatchObject({ atualizado: false });
+    await rpc(`marcar_situacao(${id}, 'atualizado')`);
+    expect(await rpc(`definir_sistema(${id}, ${await sistema('OPTIMUS')}::smallint)`)).toMatchObject({ atualizado: false });
+  });
+
   it('recusa quem não está liberado', async () => {
-    for (const f of [`marcar_zenthor(${id})`, `definir_sistema(${id}, 1::smallint)`, `definir_marca(${id}, 'danfe_novo', true)`]) {
+    for (const f of [`marcar_zenthor(${id})`, `marcar_situacao(${id}, 'atualizado')`, `definir_sistema(${id}, 1::smallint)`, `definir_marca(${id}, 'danfe_novo', true)`]) {
       await expect(rpc(f, 'intruso@x.com')).rejects.toThrow(/nao_autorizado/);
     }
   });

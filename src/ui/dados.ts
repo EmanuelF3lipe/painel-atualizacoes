@@ -1,7 +1,7 @@
 import type { Linha } from '../lib/filtro.ts';
 import { supabase } from '../supabase.ts';
 
-export interface Sistema { id: number; nome: string; versao_alvo: string | null; migra_zenthor: boolean }
+export interface Sistema { id: number; nome: string; versao_alvo: string | null; migra_zenthor: boolean; marcacao_simples: boolean }
 export interface Versao { sistema_id: number; versao: string; vista_em: string }
 export interface Sincronizacao { fonte: 'dropbox' | 'nexus'; ultima_ok: string | null; ultimo_erro: string | null; ultimo_erro_em: string | null }
 
@@ -22,6 +22,7 @@ export interface InstalacaoBanco {
   marcado_por: string | null;
   marcado_em: string | null;
   migrar_zenthor: boolean;
+  atualizado: boolean;
   politica_fiscal: boolean;
   danfe_novo: boolean;
 }
@@ -30,7 +31,7 @@ export interface InstalacaoBanco {
 export function camposDaInstalacao(i: InstalacaoBanco, sistema: string) {
   return {
     sistemaId: i.sistema_id, sistema, versao: i.versao, marcadoPor: i.marcado_por, marcadoEm: i.marcado_em,
-    migrarZenthor: i.migrar_zenthor, politicaFiscal: i.politica_fiscal, danfeNovo: i.danfe_novo,
+    migrarZenthor: i.migrar_zenthor, atualizado: i.atualizado, politicaFiscal: i.politica_fiscal, danfeNovo: i.danfe_novo,
   };
 }
 
@@ -43,7 +44,7 @@ async function todasInstalacoes(): Promise<LinhaBanco[]> {
   for (let de = 0; ; de += PAGINA) {
     const { data, error } = await supabase
       .from('instalacoes')
-      .select('id, sistema_id, versao, marcado_por, marcado_em, migrar_zenthor, politica_fiscal, danfe_novo, clientes!inner(id, nome, fantasia, cnpj, nuvem, nuvem_manual, oculto, tecnico, grupo, observacao)')
+      .select('id, sistema_id, versao, marcado_por, marcado_em, migrar_zenthor, atualizado, politica_fiscal, danfe_novo, clientes!inner(id, nome, fantasia, cnpj, nuvem, nuvem_manual, oculto, tecnico, grupo, observacao)')
       .eq('oculto', false)
       .eq('clientes.oculto', false)
       .order('id')
@@ -57,7 +58,7 @@ async function todasInstalacoes(): Promise<LinhaBanco[]> {
 export async function carregar(): Promise<Dados> {
   const [instalacoes, sistemas, versoes, sincronizacoes] = await Promise.all([
     todasInstalacoes(),
-    supabase.from('sistemas').select('id, nome, versao_alvo, migra_zenthor').eq('ativo', true).order('nome'),
+    supabase.from('sistemas').select('id, nome, versao_alvo, migra_zenthor, marcacao_simples').eq('ativo', true).order('nome'),
     supabase.from('versoes').select('sistema_id, versao, vista_em'),
     supabase.from('sincronizacoes').select('*'),
   ]);

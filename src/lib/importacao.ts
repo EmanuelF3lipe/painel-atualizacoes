@@ -64,7 +64,7 @@ const lit = (v: string | boolean | null) =>
 
 /**
  * SQL de uma linha só (o CLI do Supabase não aceita várias linhas em `db query`).
- * Cria/atualiza os clientes e garante uma instalação "sem informação" em cada sistema ativo.
+ * Cria/atualiza os clientes e dá a quem ainda não tem sistema uma instalação "sem informação" do SCG-WIN.
  */
 export function sqlImportacao(clientes: ClienteImportado[]): string {
   const valores = clientes
@@ -74,7 +74,7 @@ export function sqlImportacao(clientes: ClienteImportado[]): string {
     'begin;',
     `insert into public.clientes (id,nome,fantasia,cnpj,nuvem_auto,tecnico,grupo,observacao) values ${valores}`,
     'on conflict (id) do update set nome=excluded.nome,fantasia=excluded.fantasia,cnpj=excluded.cnpj,nuvem_auto=excluded.nuvem_auto,tecnico=excluded.tecnico,grupo=excluded.grupo,observacao=excluded.observacao,sincronizado_em=now();',
-    'insert into public.instalacoes (cliente_id,sistema_id) select c.id,s.id from public.clientes c cross join public.sistemas s where s.ativo on conflict (cliente_id,sistema_id) do nothing;',
+    "insert into public.instalacoes (cliente_id,sistema_id) select c.id,s.id from public.clientes c join public.sistemas s on s.nome='SCG-WIN' where not exists (select 1 from public.instalacoes i where i.cliente_id=c.id);",
     'commit;',
   ].join(' ');
 }

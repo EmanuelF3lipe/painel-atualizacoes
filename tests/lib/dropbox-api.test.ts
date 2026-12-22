@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apiDropbox, tokenDeAcesso } from '../../src/lib/dropbox-api.ts';
-import { apiDePastaUnica, lerVersoesDoDropbox } from '../../src/lib/dropbox.ts';
+import { apiDePastaUnica, lerVersoesDoDropbox, lerVersoesPorLink } from '../../src/lib/dropbox.ts';
 
 function falso(respostas: { status?: number; corpo: unknown }[]) {
   const chamadas: { url: string; init: RequestInit }[] = [];
@@ -61,5 +61,21 @@ describe('Dropbox: link compartilhado', () => {
     expect(r.versoes.map((v) => v.versao)).toEqual(['6.0.0.30']);
     expect(r.sistemasSemPasta).toEqual([]);
     expect(JSON.parse(String(f.chamadas[0].init.body)).path).toBe('');
+  });
+});
+
+describe('Dropbox: um link por sistema', () => {
+  it('lê .rar, ignora sistema sem pasta e segue quando um link falha', async () => {
+    const api = (link: string) => ({
+      listar: async () => {
+        if (link === 'ruim') throw new Error('link desativado');
+        return [{ '.tag': 'file' as const, name: 'Oficina_7.7.0.25.rar' }, { '.tag': 'file' as const, name: 'OficinaWinUploadFiles.zip' }, { '.tag': 'file' as const, name: 'Atom5.0.apk' }];
+      },
+    });
+    const r = await lerVersoesPorLink(api, { Corpore: 'ruim', OficinaWin: 'bom' }, [
+      { id: 2, pasta_dropbox: null, ativo: true }, { id: 3, pasta_dropbox: 'Corpore', ativo: true }, { id: 5, pasta_dropbox: 'OficinaWin', ativo: true },
+    ]);
+    expect(r.versoes).toEqual([{ sistema_id: 5, versao: '7.7.0.25', arquivo: 'Oficina_7.7.0.25.rar' }]);
+    expect(r.erros).toEqual(['Corpore: link desativado']);
   });
 });

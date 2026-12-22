@@ -1,7 +1,7 @@
 // Lê as versões publicadas no Dropbox e grava as novas em `versoes`. Chamada pelo pg_cron.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { apiDropbox, tokenDeAcesso } from '../../../src/lib/dropbox-api.ts';
-import { apiDePastaUnica, lerVersoesDoDropbox, type SistemaDropbox } from '../../../src/lib/dropbox.ts';
+import { apiDePastaUnica, lerVersoesDoDropbox, lerVersoesPorLink, type SistemaDropbox } from '../../../src/lib/dropbox.ts';
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } });
@@ -32,7 +32,12 @@ Deno.serve(async (req) => {
     const api = unica ? apiDePastaUnica(daConta, unica) : daConta;
     // Com link, os caminhos são relativos a ele.
     const raiz = Deno.env.get('DROPBOX_ROOT') || (link ? '' : '/APS/Versões');
-    const lido = await lerVersoesDoDropbox(api, raiz, sistemas as SistemaDropbox[]);
+    // DROPBOX_LINKS: {"Corpore": "https://…", …} para sistemas cuja pasta tem link próprio.
+    const links = JSON.parse(Deno.env.get('DROPBOX_LINKS') || '{}') as Record<string, string>;
+    const todos = sistemas as SistemaDropbox[];
+    const porLink = await lerVersoesPorLink((l) => apiDropbox(token, { link: l }), links, todos);
+    const lido = await lerVersoesDoDropbox(api, raiz, todos.filter((s) => !links[s.pasta_dropbox ?? '']));
+    lido.versoes.push(...porLink.versoes);
 
     let novas: { sistema_id: number; versao: string }[] = [];
     if (lido.versoes.length) {
@@ -42,6 +47,7 @@ Deno.serve(async (req) => {
       if (r.error) throw new Error(r.error.message);
       novas = r.data;
     }
+    if (porLink.erros.length) throw new Error(porLink.erros.join('; '));
     if (lido.sistemasSemPasta.length) throw new Error(`pasta não encontrada no Dropbox: ${lido.sistemasSemPasta.join(', ')}`);
 
     const ok = await banco.from('sincronizacoes').upsert({ fonte: 'dropbox', ultima_ok: new Date().toISOString() });

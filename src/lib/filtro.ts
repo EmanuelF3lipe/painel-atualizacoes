@@ -12,6 +12,9 @@ export interface Linha {
   tecnico?: string | null;
   grupo?: string | null;
   observacao?: string | null;
+  migrarZenthor?: boolean;
+  politicaFiscal?: boolean;
+  danfeNovo?: boolean;
   sistemaId: number;
   sistema: string;
   versao: string | null;
@@ -31,9 +34,19 @@ export interface Criterios {
   hospedagem?: Hospedagem;
   /** Nome do técnico; null = clientes sem técnico. */
   tecnico?: string | null;
+  marca?: MarcaFiltro;
   versao?: string | null;
   busca?: string;
 }
+
+export type MarcaFiltro = 'falta_fiscal' | 'com_fiscal' | 'falta_danfe' | 'com_danfe';
+
+const TEM_MARCA: Record<MarcaFiltro, (l: Linha) => boolean> = {
+  falta_fiscal: (l) => !l.politicaFiscal,
+  com_fiscal: (l) => !!l.politicaFiscal,
+  falta_danfe: (l) => !l.danfeNovo,
+  com_danfe: (l) => !!l.danfeNovo,
+};
 
 export type Hospedagem = 'local' | 'nuvem' | 'indefinido';
 
@@ -50,7 +63,9 @@ export function montarLinhas(
 ): LinhaComStatus[] {
   return linhas.map((l) => ({
     ...l,
-    resultado: calcularStatus(l.versao, versoesPorSistema.get(l.sistemaId) ?? [], alvoPorSistema.get(l.sistemaId)),
+    resultado: l.migrarZenthor
+      ? { status: 'migrar_zenthor' as const }
+      : calcularStatus(l.versao, versoesPorSistema.get(l.sistemaId) ?? [], alvoPorSistema.get(l.sistemaId)),
     chave: normalizar(`${l.nome} ${l.fantasia ?? ''} ${l.grupo ?? ''}`),
   }));
 }
@@ -63,8 +78,9 @@ export function filtrar(linhas: LinhaComStatus[], c: Criterios): LinhaComStatus[
     if (c.sistemaId != null && l.sistemaId !== c.sistemaId) return false;
     if (c.status && l.resultado.status !== c.status) return false;
     if (c.hospedagem && c.hospedagem !== hospedagemDe(l.nuvem)) return false;
+    if (c.marca && !TEM_MARCA[c.marca](l)) return false;
     if (c.tecnico !== undefined && (l.tecnico ?? null) !== c.tecnico) return false;
-    if (c.versao !== undefined && l.versao !== c.versao) return false;
+    if (c.versao !== undefined && (l.migrarZenthor || l.versao !== c.versao)) return false;
     if (texto) {
       if (pareceCnpj) return (l.cnpj ?? '').includes(digitos);
       return l.chave.includes(texto);
@@ -74,7 +90,7 @@ export function filtrar(linhas: LinhaComStatus[], c: Criterios): LinhaComStatus[
 }
 
 export function totais(linhas: LinhaComStatus[]) {
-  const t = { atualizado: 0, atrasado: 0, desatualizado: 0, sem_informacao: 0, sem_referencia: 0, local: 0, nuvem: 0, indefinido: 0, total: 0 };
+  const t = { atualizado: 0, atrasado: 0, desatualizado: 0, sem_informacao: 0, sem_referencia: 0, migrar_zenthor: 0, local: 0, nuvem: 0, indefinido: 0, total: 0 };
   for (const l of linhas) {
     t[l.resultado.status]++;
     t[hospedagemDe(l.nuvem)]++;
@@ -98,12 +114,13 @@ export interface ProgressoTecnico {
 export function progressoPorTecnico(linhas: LinhaComStatus[], sistemaId: number): ProgressoTecnico[] {
   const por = new Map<string | null, ProgressoTecnico>();
   for (const l of linhas) {
-    if (l.sistemaId !== sistemaId) continue;
+    const st = l.resultado.status;
+    // Quem vai migrar pra Zenthor não entra na conta: não precisa chegar à versão-alvo.
+    if (l.sistemaId !== sistemaId || st === 'migrar_zenthor') continue;
     const k = l.tecnico ?? null;
     let p = por.get(k);
     if (!p) por.set(k, (p = { tecnico: k, total: 0, atualizado: 0, atrasado: 0, desatualizado: 0, sem_informacao: 0, noAlvo: 0 }));
     p.total++;
-    const st = l.resultado.status;
     if (st === 'sem_referencia') p.sem_informacao++;
     else p[st]++;
     if (st === 'atualizado' || st === 'atrasado') p.noAlvo++;

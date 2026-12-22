@@ -57,7 +57,7 @@ describe('filtrar', () => {
 describe('totais', () => {
   it('conta por status e por hospedagem', () => {
     expect(totais(linhas)).toEqual({
-      atualizado: 2, desatualizado: 1, sem_informacao: 1, sem_referencia: 0, atrasado: 0, local: 2, nuvem: 2, indefinido: 0, total: 4,
+      atualizado: 2, desatualizado: 1, sem_informacao: 1, sem_referencia: 0, migrar_zenthor: 0, atrasado: 0, local: 2, nuvem: 2, indefinido: 0, total: 4,
     });
   });
 });
@@ -115,5 +115,29 @@ describe('versão-alvo e progresso por técnico', () => {
       { tecnico: 'Gustavo', total: 1, atualizado: 0, atrasado: 0, desatualizado: 0, sem_informacao: 1, noAlvo: 0 },
       { tecnico: null, total: 1, atualizado: 0, atrasado: 1, desatualizado: 0, sem_informacao: 0, noAlvo: 1 },
     ]);
+  });
+});
+
+describe('Zenthor e marcas fiscais', () => {
+  const ls = montarLinhas(
+    [
+      base({ instalacaoId: 30, migrarZenthor: true, versao: '6.0.0.25' }),
+      base({ instalacaoId: 31, politicaFiscal: true }),
+      base({ instalacaoId: 32, danfeNovo: true }),
+    ],
+    versoes,
+  );
+
+  it('migrar pra Zenthor vale mais que a versão e sai do progresso', () => {
+    expect(ls[0].resultado.status).toBe('migrar_zenthor');
+    expect(totais(ls)).toMatchObject({ migrar_zenthor: 1, desatualizado: 0, atualizado: 2 });
+    expect(progressoPorTecnico(ls, 1)[0].total).toBe(2);
+  });
+
+  it('filtra por política fiscal e DANFE novo', () => {
+    expect(ids(filtrar(ls, { marca: 'falta_fiscal' }))).toEqual([30, 32]);
+    expect(ids(filtrar(ls, { marca: 'com_fiscal' }))).toEqual([31]);
+    expect(ids(filtrar(ls, { marca: 'falta_danfe' }))).toEqual([30, 31]);
+    expect(ids(filtrar(ls, { marca: 'com_danfe' }))).toEqual([32]);
   });
 });

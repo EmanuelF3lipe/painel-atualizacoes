@@ -47,7 +47,7 @@ describe('importação no banco', () => {
     expect(r.rows.find((x) => x.fantasia === "ALFA D'ÁGUA")!.nuvem).toBe(false);
   });
 
-  it('cria uma instalação "sem informação" por sistema ativo', async () => {
+  it('cria uma instalação "sem informação" do SCG-WIN por cliente', async () => {
     const r = await db.query<{ n: number }>('select count(*)::int n from public.instalacoes where versao is null');
     expect(r.rows[0].n).toBe(5);
   });

@@ -26,14 +26,14 @@ for (let n = 1; n <= 2000; n++) {
   linhas.push({ ...cliente, instalacaoId: ++id, sistemaId: 1, sistema: 'SCG-WIN', versao: scg,
     marcadoPor: scg ? 'suporte@aps.teste' : null, marcadoEm: scg ? iso(n % 30) : null });
   if (n % 3 === 0) {
-    linhas.push({ ...cliente, instalacaoId: ++id, sistemaId: 2, sistema: 'SGNFE', versao: n % 2 ? '3.2.0.10' : '3.2.0.11',
+    linhas.push({ ...cliente, instalacaoId: ++id, sistemaId: 2, sistema: 'CORPORE', migrarZenthor: n % 4 === 0, politicaFiscal: n % 5 === 0, danfeNovo: n % 7 === 0, versao: n % 2 ? '3.2.0.10' : '3.2.0.11',
       marcadoPor: 'suporte@aps.teste', marcadoEm: iso(1) });
   }
 }
 
 const dados: Dados = {
   linhas,
-  sistemas: [{ id: 1, nome: 'SCG-WIN', versao_alvo: '6.0.0.27' }, { id: 2, nome: 'SGNFE', versao_alvo: null }],
+  sistemas: [{ id: 1, nome: 'SCG-WIN', versao_alvo: '6.0.0.27', migra_zenthor: false }, { id: 2, nome: 'CORPORE', versao_alvo: null, migra_zenthor: true }, { id: 3, nome: 'CUMMINS', versao_alvo: null, migra_zenthor: false }],
   versoes: [
     { sistema_id: 1, versao: '6.0.0.25', vista_em: iso(40) },
     { sistema_id: 1, versao: '6.0.0.26', vista_em: iso(25) },

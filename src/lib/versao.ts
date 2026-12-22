@@ -2,7 +2,7 @@
 // Formato aceito: quatro números separados por ponto (ex.: 6.0.0.29).
 
 const FORMATO = /^\d+\.\d+\.\d+\.\d+$/;
-const NO_NOME = /(?:^|[^\d.])(\d+)\.(\d+)\.(\d+)\.(\d+)(?=\.7z$)/i;
+const NO_NOME = /(?:^|[^\d.])(\d+)\.(\d+)\.(\d+)\.(\d+)(?=\.(?:7z|rar)$)/i;
 
 export type Partes = [number, number, number, number];
 
@@ -15,7 +15,7 @@ export function partesDe(v: string): Partes {
   return v.split('.').map(Number) as Partes;
 }
 
-/** Extrai a versão do nome de um arquivo .7z, em qualquer parte do nome; null se não houver. */
+/** Extrai a versão do nome de um arquivo compactado (.7z ou .rar), em qualquer parte do nome; null se não houver. */
 export function extrairVersao(nomeArquivo: string): string | null {
   const m = NO_NOME.exec(nomeArquivo);
   if (!m) return null;

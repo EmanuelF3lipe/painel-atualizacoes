@@ -11,7 +11,7 @@
 
 ## Edge Function `sync-dropbox` (POST, chamada pelo pg_cron a cada 5 min)
 - Autorização: cabeçalho `x-cron-secret`, conferido com o segredo gerado no Vault (`conferir_segredo_cron`); sem ele → 401.
-- Segredos: `DROPBOX_APP_KEY`, `DROPBOX_REFRESH_TOKEN` (PKCE, sem segredo do app), `DROPBOX_ROOT` (default `/APS/Versões`), `DROPBOX_NAMESPACE`, `DROPBOX_LINK` (pasta por link compartilhado), `DROPBOX_PASTA_UNICA`. Gravados por `npm run conectar-dropbox`.
+- Segredos: `DROPBOX_APP_KEY`, `DROPBOX_REFRESH_TOKEN` (PKCE, sem segredo do app), `DROPBOX_ROOT` (default `/APS/Versões`), `DROPBOX_NAMESPACE`, `DROPBOX_LINK` (pasta por link compartilhado), `DROPBOX_PASTA_UNICA`, `DROPBOX_LINKS` (JSON pasta → link, para sistemas com link próprio). Gravados por `npm run conectar-dropbox`.
 - Passos: troca refresh token por access token → lista pastas em `DROPBOX_ROOT` → para cada pasta com
   `sistemas.pasta_dropbox` correspondente e `ativo`, lista arquivos (não recursivo) → extrai versões de `.7z`
   → `insert ... on conflict do nothing` em `versoes` → atualiza `sincronizacoes('dropbox')`.
@@ -33,3 +33,11 @@
 - `compararVersoes(a, b): -1 | 0 | 1`
 - `calcularStatus(instalacao, versoesDoSistema): { status, atras?, anteriorA?, naoPublicada? }`
 - `mapearNexus(companies, companyProducts, sistemas): { clientes, instalacoes }`
+
+## Sistema, Zenthor e marcas fiscais (22/12/2026)
+
+- `definir_sistema(p_instalacao_id, p_sistema_id)`: troca o sistema do cliente; a versão volta a "sem informação". Erros: `sistema_inexistente`, `sistema_repetido`.
+- `marcar_zenthor(p_instalacao_id)`: marca "Migrar pra Zenthor" (só CORPORE, OPTIMUS e OFICINA-WIN; `sistemas.migra_zenthor`). `marcar_versao` desfaz.
+- `definir_marca(p_instalacao_id, p_marca, p_valor)`: `politica_fiscal` ou `danfe_novo`.
+- Todas exigem e-mail liberado e gravam em `marcacoes` (`evento`).
+- Sistema com `pasta_dropbox` nula (CUMMINS) não é lido do Dropbox.

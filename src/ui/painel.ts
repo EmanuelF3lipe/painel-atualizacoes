@@ -1,7 +1,7 @@
-import { filtrar, hospedagemDe, montarLinhas, progressoPorTecnico, totais, type Criterios, type LinhaComStatus } from '../lib/filtro.ts';
+import { filtrar, hospedagemDe, montarLinhas, progressoPorTecnico, totais, type Criterios, type LinhaComStatus, type MarcaFiltro } from '../lib/filtro.ts';
 import { ordenarVersoes, type ResultadoStatus } from '../lib/status.ts';
 import { supabase } from '../supabase.ts';
-import type { Dados } from './dados.ts';
+import { camposDaInstalacao, type Dados } from './dados.ts';
 import { dataCurta, esc, formatarCnpj, haQuanto } from './html.ts';
 import { assinatura } from './login.ts';
 import { abrirMarcacao } from './marcar.ts';
@@ -21,6 +21,7 @@ const NOME_STATUS = {
   atrasado: 'Atrasados',
   desatualizado: 'Desatualizados',
   sem_informacao: 'Sem informação',
+  migrar_zenthor: 'Migrar pra Zenthor',
 } as const;
 
 function textoSituacao(r: ResultadoStatus): string {
@@ -36,6 +37,8 @@ function textoSituacao(r: ResultadoStatus): string {
       return 'Sem informação';
     case 'sem_referencia':
       return 'Sem versão publicada';
+    case 'migrar_zenthor':
+      return 'Migrar pra Zenthor';
   }
 }
 
@@ -113,9 +116,12 @@ function progresso(e: Estado): string {
 /** Régua: distribuição dos clientes de um sistema por versão instalada. */
 function regua(e: Estado, sistemaId: number, nome: string): string {
   const conhecidas = ordenarVersoes(versoesPorSistema(e.dados).get(sistemaId) ?? []);
-  const doSistema = filtrar(e.linhas, { sistemaId, hospedagem: e.criterios.hospedagem });
+  const todas = filtrar(e.linhas, { sistemaId, hospedagem: e.criterios.hospedagem });
+  if (!todas.length) return '';
+  // Quem vai migrar pra Zenthor tem segmento próprio e não conta no percentual da última versão.
+  const doSistema = todas.filter((l) => !l.migrarZenthor);
+  const migrar = todas.length - doSistema.length;
   const total = doSistema.length;
-  if (total === 0) return '';
 
   const contagem = new Map<string | null, number>();
   for (const l of doSistema) contagem.set(l.versao, (contagem.get(l.versao) ?? 0) + 1);
@@ -136,6 +142,7 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
   }
 
   const ativo = e.criterios.sistemaId === sistemaId;
+  const zenthorAtivo = ativo && e.criterios.status === 'migrar_zenthor';
   const atualizados = doSistema.filter((l) => l.resultado.status === 'atualizado').length;
   const pctUltima = pct(atualizados, total);
 
@@ -154,8 +161,10 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
           return `<button type="button" class="seg ${s.classe}${selecionado ? ' selecionado' : ''}"
             style="flex-grow:${s.n}" data-sistema="${sistemaId}" data-versao="${s.versao ?? ''}"
             title="${esc(s.rotulo)}" aria-pressed="${selecionado}">
-            <span>${s.n / total > 0.06 ? esc(s.versao ?? 'sem info') : ''}</span></button>`;
+            <span>${s.n / todas.length > 0.06 ? esc(s.versao ?? 'sem info') : ''}</span></button>`;
         }).join('')}
+        ${migrar ? `<button type="button" class="seg zenthor${zenthorAtivo ? ' selecionado' : ''}" style="flex-grow:${migrar}" data-zenthor="${sistemaId}"
+          title="Migrar pra Zenthor: ${migrar}" aria-pressed="${zenthorAtivo}"><span>${migrar / todas.length > 0.06 ? 'Zenthor' : ''}</span></button>` : ''}
       </div>
     </section>`;
 }
@@ -172,6 +181,7 @@ function linhaTabela(l: LinhaComStatus, autores: Map<string, string>): string {
     <td>${l.nuvem == null ? '<span class="fraco">a definir</span>' : l.nuvem ? 'Nuvem' : 'Local'}${l.nuvemManual != null ? ' <span class="manual" title="Definido à mão no painel">manual</span>' : ''}</td>
     <td class="num">${esc(l.versao ?? '')}</td>
     <td class="situacao"><span class="marca" aria-hidden="true"></span>${esc(textoSituacao(r))}</td>
+    <td class="fiscal">${l.politicaFiscal ? '<span class="selo">Política fiscal</span>' : ''}${l.danfeNovo ? '<span class="selo">DANFE novo</span>' : ''}</td>
     <td class="quando">${l.marcadoEm ? `${esc(dataCurta(l.marcadoEm))} <span class="autor">${esc(autor)}</span>` : ''}</td>
   </tr>`;
 }
@@ -194,7 +204,15 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
       ${assinatura('h1')}
       <span class="ao-vivo" data-conectado="false" role="status"><span class="ponto" aria-hidden="true"></span><span class="txt-on">Ao vivo</span><span class="txt-off">Reconectando…</span></span>
       <div class="hospedagem" role="radiogroup" aria-label="Local ou nuvem"></div>
+      <select id="sistema" aria-label="Sistema"></select>
       <select id="tecnico" aria-label="Técnico"></select>
+      <select id="marca" aria-label="Política fiscal e DANFE">
+        <option value="">Fiscal: todos</option>
+        <option value="falta_fiscal">Falta política fiscal</option>
+        <option value="com_fiscal">Com política fiscal</option>
+        <option value="falta_danfe">Falta DANFE novo</option>
+        <option value="com_danfe">Com DANFE novo</option>
+      </select>
       <input id="busca" type="search" placeholder="Buscar cliente, grupo ou CNPJ" aria-label="Buscar cliente, grupo ou CNPJ" />
       <span class="usuario">${esc(email)} <button type="button" id="sair" class="link">Sair</button></span>
     </header>
@@ -203,7 +221,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
     <nav class="filtros" aria-label="Filtrar por situação"></nav>
     <div class="tabela-wrap">
       <table>
-        <thead><tr><th>Cliente</th><th>Técnico</th><th>CNPJ / CPF</th><th>Sistema</th><th>Hospedagem</th><th>Versão</th><th>Situação</th><th>Marcado em</th></tr></thead>
+        <thead><tr><th>Cliente</th><th>Técnico</th><th>CNPJ / CPF</th><th>Sistema</th><th>Hospedagem</th><th>Versão</th><th>Situação</th><th>Fiscal</th><th>Marcado em</th></tr></thead>
         <tbody></tbody>
       </table>
       <p class="vazio" hidden></p>
@@ -245,6 +263,9 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
       `<option value="${esc(n ?? SEM_TECNICO)}" ${(n ?? SEM_TECNICO) === valorTec ? 'selected' : ''}>${esc(n ?? 'Sem técnico')} (${porTecnico.get(n)?.size ?? 0})</option>`,
     ).join('');
 
+    $('#sistema').innerHTML = `<option value="">Todos os sistemas</option>` + e.dados.sistemas.map((s) =>
+      `<option value="${s.id}" ${s.id === c.sistemaId ? 'selected' : ''}>${esc(s.nome)} (${e.linhas.filter((l) => l.sistemaId === s.id).length})</option>`).join('');
+
     $('#progresso').innerHTML = progresso(e);
     $('#reguas').innerHTML = e.dados.sistemas.map((s) => regua(e, s.id, s.nome)).join('');
 
@@ -272,29 +293,33 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
     desenhar();
   }
 
+  function abrir(instalacaoId: number) {
+    const linha = e.linhas.find((l) => l.instalacaoId === instalacaoId);
+    if (!linha) return;
+    abrirMarcacao({
+      linha,
+      conhecidas: versoesPorSistema(e.dados).get(linha.sistemaId) ?? [],
+      sistemas: e.dados.sistemas,
+      autores: e.autores,
+      reabrir: () => abrir(instalacaoId),
+      aoSalvar: (m) => aplicar((d) => {
+        for (const x of d.linhas) {
+          if (x.instalacaoId === instalacaoId && m.instalacao) {
+            const i = m.instalacao;
+            Object.assign(x, camposDaInstalacao(i, d.sistemas.find((s) => s.id === i.sistema_id)?.nome ?? x.sistema));
+          }
+          if (x.clienteId === linha.clienteId && m.nuvem !== undefined) { x.nuvem = m.nuvem; x.nuvemManual = m.nuvemManual ?? null; }
+        }
+      }),
+    });
+  }
+
   raiz.addEventListener('click', (ev) => {
     const alvo = (ev.target as HTMLElement).closest<HTMLElement>('button');
     if (!alvo) return;
     const c = e.criterios;
     if (alvo.id === 'sair') { void supabase.auth.signOut(); return; }
-    if (alvo.dataset.abrir) {
-      const linha = e.linhas.find((l) => l.instalacaoId === Number(alvo.dataset.abrir));
-      if (!linha) return;
-      abrirMarcacao({
-        linha,
-        conhecidas: versoesPorSistema(e.dados).get(linha.sistemaId) ?? [],
-        autores: e.autores,
-        aoSalvar: (m) => aplicar((d) => {
-          for (const x of d.linhas) {
-            if (x.instalacaoId === linha.instalacaoId && m.versao !== undefined) {
-              x.versao = m.versao; x.marcadoPor = m.marcadoPor ?? x.marcadoPor; x.marcadoEm = m.marcadoEm ?? x.marcadoEm;
-            }
-            if (x.clienteId === linha.clienteId && m.nuvem !== undefined) { x.nuvem = m.nuvem; x.nuvemManual = m.nuvemManual ?? null; }
-          }
-        }),
-      });
-      return;
-    }
+    if (alvo.dataset.abrir) { abrir(Number(alvo.dataset.abrir)); return; }
     if (alvo.dataset.tec !== undefined) {
       const v = alvo.dataset.tec;
       const valor = v === SEM_TECNICO ? null : v;
@@ -306,7 +331,12 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
     if (alvo.dataset.hospedagem !== undefined) c.hospedagem = (alvo.dataset.hospedagem || undefined) as Criterios['hospedagem'];
     else if (alvo.dataset.status !== undefined) c.status = (alvo.dataset.status || undefined) as Criterios['status'];
     else if (alvo.dataset.limpar !== undefined) { delete c.sistemaId; delete c.versao; }
-    else if (alvo.dataset.sistema) {
+    else if (alvo.dataset.zenthor) {
+      const id = Number(alvo.dataset.zenthor);
+      const estava = c.sistemaId === id && c.status === 'migrar_zenthor';
+      delete c.versao;
+      if (estava) { delete c.sistemaId; delete c.status; } else { c.sistemaId = id; c.status = 'migrar_zenthor'; }
+    } else if (alvo.dataset.sistema) {
       const sistemaId = Number(alvo.dataset.sistema);
       const versao = alvo.dataset.versao || null;
       if (c.sistemaId === sistemaId && c.versao === versao) { delete c.sistemaId; delete c.versao; }
@@ -326,6 +356,16 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
     aplicar((d) => { const s = d.sistemas.find((x) => x.id === sistemaId); if (s) s.versao_alvo = (data as { versao_alvo: string | null }).versao_alvo; });
   });
 
+  $<HTMLSelectElement>('#sistema').addEventListener('change', (ev) => {
+    const v = (ev.target as HTMLSelectElement).value;
+    delete e.criterios.versao;
+    e.criterios.sistemaId = v ? Number(v) : undefined;
+    desenhar();
+  });
+  $<HTMLSelectElement>('#marca').addEventListener('change', (ev) => {
+    e.criterios.marca = ((ev.target as HTMLSelectElement).value || undefined) as MarcaFiltro | undefined;
+    desenhar();
+  });
   $<HTMLSelectElement>('#tecnico').addEventListener('change', (ev) => {
     const v = (ev.target as HTMLSelectElement).value;
     e.criterios.tecnico = v === '' ? undefined : v === SEM_TECNICO ? null : v;

@@ -5,7 +5,10 @@ import { compararVersoes, extrairVersao } from './versao.ts';
 export interface EntradaDropbox { '.tag': 'file' | 'folder' | 'deleted'; name: string; path_display?: string }
 export interface PaginaDropbox { entries: EntradaDropbox[]; cursor: string; has_more: boolean }
 export interface ApiDropbox { listar(caminho: string): Promise<EntradaDropbox[]> }
-export interface SistemaDropbox { id: number; pasta_dropbox: string; ativo: boolean }
+export interface SistemaDropbox { id: number; pasta_dropbox: string | null; ativo: boolean }
+type ComPasta = SistemaDropbox & { pasta_dropbox: string };
+
+const temPasta = (s: SistemaDropbox): s is ComPasta => s.ativo && !!s.pasta_dropbox;
 export interface VersaoEncontrada { sistema_id: number; versao: string; arquivo: string }
 
 /** Junta todas as páginas de um list_folder (o Dropbox pagina pastas grandes). */
@@ -22,7 +25,7 @@ export async function listarComPaginas(
   return todas;
 }
 
-/** Versões dos arquivos .7z direto na pasta (sem subpastas), da maior para a menor, sem repetir. */
+/** Versões dos arquivos compactados direto na pasta (sem subpastas), da maior para a menor, sem repetir. */
 export function versoesDaPasta(entradas: EntradaDropbox[]): { versao: string; arquivo: string }[] {
   const vistas = new Map<string, string>();
   for (const e of entradas) {
@@ -40,11 +43,29 @@ export function apiDePastaUnica(api: ApiDropbox, nome: string): ApiDropbox {
   return { listar: async (caminho) => (caminho === '' ? [{ '.tag': 'folder', name: nome }] : api.listar('')) };
 }
 
+/** Sistemas que têm o próprio link compartilhado. Um link com problema não impede a leitura dos outros. */
+export async function lerVersoesPorLink(abrir: (link: string) => ApiDropbox, links: Record<string, string>, sistemas: SistemaDropbox[]) {
+  const versoes: VersaoEncontrada[] = [];
+  const erros: string[] = [];
+  for (const s of sistemas.filter(temPasta)) {
+    const link = links[s.pasta_dropbox];
+    if (!link) continue;
+    try {
+      const achadas = versoesDaPasta(await abrir(link).listar(''));
+      if (!achadas.length) throw new Error('nenhum arquivo com versão');
+      versoes.push(...achadas.map((v) => ({ sistema_id: s.id, ...v })));
+    } catch (e) {
+      erros.push(`${s.pasta_dropbox}: ${(e as Error).message}`);
+    }
+  }
+  return { versoes, erros };
+}
+
 const chave = (s: string) => s.trim().toLowerCase();
 
 export async function lerVersoesDoDropbox(api: ApiDropbox, raiz: string, sistemas: SistemaDropbox[]) {
   const pastas = (await api.listar(raiz)).filter((e) => e['.tag'] === 'folder');
-  const ativos = sistemas.filter((s) => s.ativo);
+  const ativos = sistemas.filter(temPasta);
   const porPasta = new Map(ativos.map((s) => [chave(s.pasta_dropbox), s]));
 
   const versoes: VersaoEncontrada[] = [];

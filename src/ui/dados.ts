@@ -1,7 +1,7 @@
 import type { Linha } from '../lib/filtro.ts';
 import { supabase } from '../supabase.ts';
 
-export interface Sistema { id: number; nome: string; versao_alvo: string | null }
+export interface Sistema { id: number; nome: string; versao_alvo: string | null; migra_zenthor: boolean }
 export interface Versao { sistema_id: number; versao: string; vista_em: string }
 export interface Sincronizacao { fonte: 'dropbox' | 'nexus'; ultima_ok: string | null; ultimo_erro: string | null; ultimo_erro_em: string | null }
 
@@ -14,12 +14,27 @@ export interface Dados {
 
 const PAGINA = 1000;
 
-interface LinhaBanco {
+/** Colunas de instalacoes como vêm do banco (consulta, RPCs e tempo real). */
+export interface InstalacaoBanco {
   id: number;
   sistema_id: number;
   versao: string | null;
   marcado_por: string | null;
   marcado_em: string | null;
+  migrar_zenthor: boolean;
+  politica_fiscal: boolean;
+  danfe_novo: boolean;
+}
+
+/** Parte da linha do painel que vem da instalação. */
+export function camposDaInstalacao(i: InstalacaoBanco, sistema: string) {
+  return {
+    sistemaId: i.sistema_id, sistema, versao: i.versao, marcadoPor: i.marcado_por, marcadoEm: i.marcado_em,
+    migrarZenthor: i.migrar_zenthor, politicaFiscal: i.politica_fiscal, danfeNovo: i.danfe_novo,
+  };
+}
+
+interface LinhaBanco extends InstalacaoBanco {
   clientes: { id: string; nome: string; fantasia: string | null; cnpj: string | null; nuvem: boolean | null; nuvem_manual: boolean | null; oculto: boolean; tecnico: string | null; grupo: string | null; observacao: string | null };
 }
 
@@ -28,7 +43,7 @@ async function todasInstalacoes(): Promise<LinhaBanco[]> {
   for (let de = 0; ; de += PAGINA) {
     const { data, error } = await supabase
       .from('instalacoes')
-      .select('id, sistema_id, versao, marcado_por, marcado_em, clientes!inner(id, nome, fantasia, cnpj, nuvem, nuvem_manual, oculto, tecnico, grupo, observacao)')
+      .select('id, sistema_id, versao, marcado_por, marcado_em, migrar_zenthor, politica_fiscal, danfe_novo, clientes!inner(id, nome, fantasia, cnpj, nuvem, nuvem_manual, oculto, tecnico, grupo, observacao)')
       .eq('oculto', false)
       .eq('clientes.oculto', false)
       .order('id')
@@ -42,7 +57,7 @@ async function todasInstalacoes(): Promise<LinhaBanco[]> {
 export async function carregar(): Promise<Dados> {
   const [instalacoes, sistemas, versoes, sincronizacoes] = await Promise.all([
     todasInstalacoes(),
-    supabase.from('sistemas').select('id, nome, versao_alvo').eq('ativo', true).order('nome'),
+    supabase.from('sistemas').select('id, nome, versao_alvo, migra_zenthor').eq('ativo', true).order('nome'),
     supabase.from('versoes').select('sistema_id, versao, vista_em'),
     supabase.from('sincronizacoes').select('*'),
   ]);
@@ -66,11 +81,7 @@ export async function carregar(): Promise<Dados> {
         tecnico: i.clientes.tecnico,
         grupo: i.clientes.grupo,
         observacao: i.clientes.observacao,
-        sistemaId: i.sistema_id,
-        sistema: nomes.get(i.sistema_id)!,
-        versao: i.versao,
-        marcadoPor: i.marcado_por,
-        marcadoEm: i.marcado_em,
+        ...camposDaInstalacao(i, nomes.get(i.sistema_id)!),
       })),
   };
 }

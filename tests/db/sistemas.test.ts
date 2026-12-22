@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { PGlite } from '@electric-sql/pglite';
+import { como, criarBanco } from './banco.ts';
+import { clientesDaLista, sqlImportacao, type LinhaLista } from '../../src/lib/importacao.ts';
+
+const LIBERADO = 'suporte@aps.teste';
+const lista: LinhaLista[] = [{ tecnico: 'Beatriz', grupo: '', razao: 'ALFA LTDA', fantasia: 'ALFA', cnpj: '11222333000144', tipo: 'LOCAL' }];
+interface Inst { sistema_id: number; versao: string | null; migrar_zenthor: boolean; politica_fiscal: boolean; danfe_novo: boolean; marcado_por: string | null }
+
+let db: PGlite;
+let id: number;
+const rpc = (sql: string, email = LIBERADO) => como<Inst>(db, 'authenticated', email, `select * from ${sql}`).then((r) => r[0]);
+const sistema = async (nome: string) => (await db.query<{ id: number }>('select id from sistemas where nome = $1', [nome])).rows[0].id;
+const historico = async () => (await db.query<{ t: string }>('select coalesce(evento, versao_nova) t from marcacoes order by id')).rows.map((r) => r.t);
+
+beforeEach(async () => {
+  db = await criarBanco();
+  await db.exec(`insert into autorizados (email, nome) values ('${LIBERADO}', 'Suporte');`);
+  await db.exec(sqlImportacao(clientesDaLista(lista)));
+  id = (await db.query<{ id: number }>('select id from instalacoes')).rows[0].id;
+});
+
+describe('sistemas do cliente', () => {
+  it('troca o sistema, zera a versão e guarda no histórico; reimportar não desfaz nem duplica', async () => {
+    await rpc(`marcar_versao(${id}, '6.0.0.27')`);
+    const corpore = await sistema('CORPORE');
+    expect(await rpc(`definir_sistema(${id}, ${corpore}::smallint)`)).toMatchObject({ sistema_id: corpore, versao: null, marcado_por: null });
+    expect(await historico()).toEqual(['6.0.0.27', 'Sistema: SCG-WIN para CORPORE']);
+    await db.exec(sqlImportacao(clientesDaLista(lista)));
+    expect((await db.query('select sistema_id from instalacoes')).rows).toEqual([{ sistema_id: corpore }]);
+  });
+
+  it('migrar pra Zenthor só nos três sistemas; marcar versão desfaz', async () => {
+    await expect(rpc(`marcar_zenthor(${id})`)).rejects.toThrow(/sistema_sem_zenthor/);
+    await rpc(`definir_sistema(${id}, ${await sistema('CUMMINS')}::smallint)`);
+    await expect(rpc(`marcar_zenthor(${id})`)).rejects.toThrow(/sistema_sem_zenthor/);
+    for (const [i, nome] of ['CORPORE', 'OPTIMUS', 'OFICINA-WIN'].entries()) {
+      await rpc(`definir_sistema(${id}, ${await sistema(nome)}::smallint)`);
+      expect(await rpc(`marcar_zenthor(${id})`)).toMatchObject({ migrar_zenthor: true, marcado_por: LIBERADO });
+      expect(await rpc(`marcar_versao(${id}, '1.0.0.${i}')`)).toMatchObject({ migrar_zenthor: false });
+    }
+  });
+
+  it('marca política fiscal e DANFE novo sem mexer uma na outra', async () => {
+    expect(await rpc(`definir_marca(${id}, 'politica_fiscal', true)`)).toMatchObject({ politica_fiscal: true, danfe_novo: false });
+    expect(await rpc(`definir_marca(${id}, 'danfe_novo', true)`)).toMatchObject({ politica_fiscal: true, danfe_novo: true });
+    expect(await rpc(`definir_marca(${id}, 'politica_fiscal', false)`)).toMatchObject({ politica_fiscal: false, danfe_novo: true });
+    expect(await historico()).toEqual(['Política fiscal: feito', 'DANFE novo: feito', 'Política fiscal: desmarcado']);
+    await expect(rpc(`definir_marca(${id}, 'oculto', true)`)).rejects.toThrow(/marca_invalida/);
+  });
+
+  it('recusa quem não está liberado', async () => {
+    for (const f of [`marcar_zenthor(${id})`, `definir_sistema(${id}, 1::smallint)`, `definir_marca(${id}, 'danfe_novo', true)`]) {
+      await expect(rpc(f, 'intruso@x.com')).rejects.toThrow(/nao_autorizado/);
+    }
+  });
+});

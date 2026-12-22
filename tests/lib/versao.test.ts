@@ -6,6 +6,7 @@ describe('extrairVersao', () => {
     ['6.0.0.29.7z', '6.0.0.29'],
     ['ScgWin_6.0.0.27.7z', '6.0.0.27'],
     ['AtualizadorScgWin_6.0.0.27.7z', '6.0.0.27'],
+    ['Oficina_7.7.0.25.rar', '7.7.0.25'],
     ['SCGWIN_6.0.0.27.7Z', '6.0.0.27'],
   ])('%s → %s', (nome, esperado) => {
     expect(extrairVersao(nome)).toBe(esperado);
@@ -15,7 +16,7 @@ describe('extrairVersao', () => {
     expect(extrairVersao('LeiaMe.7z')).toBeNull();
   });
 
-  it('ignora arquivo que não é .7z', () => {
+  it('ignora arquivo que não é .7z nem .rar', () => {
     expect(extrairVersao('ScgWin_6.0.0.27.zip')).toBeNull();
     expect(extrairVersao('Notas 6.0.0.27.pdf')).toBeNull();
   });

@@ -4,8 +4,9 @@ import { compararVersoes } from './versao.ts';
  * atualizado: na versão mais recente publicada.
  * atrasado: abaixo da mais recente, mas já na versão-alvo (ou acima dela) — aceitável.
  * desatualizado: abaixo da versão-alvo (ou abaixo da mais recente, quando o sistema não tem alvo).
+ * migrar_zenthor: não será atualizado, vai trocar de sistema.
  */
-export type Status = 'atualizado' | 'atrasado' | 'desatualizado' | 'sem_informacao' | 'sem_referencia';
+export type Status = 'atualizado' | 'atrasado' | 'desatualizado' | 'sem_informacao' | 'sem_referencia' | 'migrar_zenthor';
 
 export interface ResultadoStatus {
   status: Status;

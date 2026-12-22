@@ -1,9 +1,9 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../supabase.ts';
-import { carregar, type Sincronizacao, type Versao } from './dados.ts';
+import { camposDaInstalacao, carregar, type InstalacaoBanco, type Sincronizacao, type Versao } from './dados.ts';
 import type { Painel } from './painel.ts';
 
-interface InstalacaoEvento { id: number; cliente_id: string; sistema_id: number; versao: string | null; marcado_por: string | null; marcado_em: string | null; oculto: boolean }
+interface InstalacaoEvento extends InstalacaoBanco { oculto: boolean }
 interface ClienteEvento { id: string; nome: string; fantasia: string | null; cnpj: string | null; nuvem_auto: boolean | null; nuvem_manual: boolean | null; oculto: boolean; tecnico: string | null; grupo: string | null; observacao: string | null }
 
 /**
@@ -26,10 +26,11 @@ export function assinarTempoReal(painel: Painel, aoMudarEstado: (conectado: bool
     .on('postgres_changes', { event: '*', schema: 'public', table: 'instalacoes' }, (p) => {
       const n = p.new as InstalacaoEvento;
       const existe = painel.dados().linhas.some((l) => l.instalacaoId === n.id);
-      if (p.eventType !== 'UPDATE' || !existe || n.oculto) { void recarregarTudo(); return; }
+      const sistema = painel.dados().sistemas.find((s) => s.id === n.sistema_id);
+      if (p.eventType !== 'UPDATE' || !existe || !sistema || n.oculto) { void recarregarTudo(); return; }
       painel.aplicar((d) => {
         const l = d.linhas.find((x) => x.instalacaoId === n.id)!;
-        l.versao = n.versao; l.marcadoPor = n.marcado_por; l.marcadoEm = n.marcado_em;
+        Object.assign(l, camposDaInstalacao(n, sistema.nome));
       });
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'clientes' }, (p) => {

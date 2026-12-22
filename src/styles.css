@@ -395,3 +395,14 @@ dialog.marcacao::backdrop { background: rgba(5, 8, 14, 0.7); }
 .opcoes-versao button, .opcoes-hosp button, .outra-versao button { background: var(--superficie-2); color: var(--tinta); }
 .opcoes-versao button[aria-current='true'] { border-color: var(--acao-fundo); box-shadow: inset 0 0 0 1px var(--acao-fundo); }
 .opcoes-hosp button[aria-checked='true'] { background: var(--acao-fundo); color: #0b1020; border-color: var(--acao-fundo); }
+
+/* Migrar pra Zenthor e marcas fiscais */
+.zenthor { background: var(--acao-fundo); color: #0b1020; }
+.f-migrar_zenthor::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.4rem; background: var(--acao-fundo); }
+.st-migrar_zenthor .marca { background: var(--acao-fundo); }
+.st-migrar_zenthor .situacao { color: var(--acao); }
+.opcoes-versao .op-zenthor { border-color: var(--acao-fundo); color: var(--acao); }
+.opcoes-versao .op-zenthor[aria-current='true'] { background: var(--acao-fundo); color: #0b1020; }
+.fiscal .selo { display: block; width: max-content; margin-bottom: 0.2rem; padding: 0 0.45rem; border: 1px solid var(--ok); border-radius: 999px; color: #6fdba6; font-size: 0.78rem; white-space: nowrap; }
+.marca-fiscal { display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0; cursor: pointer; }
+.marca-fiscal input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--acao-fundo); }

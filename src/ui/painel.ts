@@ -1,7 +1,7 @@
 import { filtrar, hospedagemDe, montarLinhas, progressoPorTecnico, totais, type Criterios, type LinhaComStatus, type MarcaFiltro } from '../lib/filtro.ts';
 import { ordenarVersoes, type ResultadoStatus } from '../lib/status.ts';
 import { supabase } from '../supabase.ts';
-import { camposDaInstalacao, type Dados } from './dados.ts';
+import { camposDaInstalacao, type Dados, type Sistema } from './dados.ts';
 import { dataCurta, esc, formatarCnpj, haQuanto } from './html.ts';
 import { assinatura } from './login.ts';
 import { abrirMarcacao } from './marcar.ts';
@@ -21,13 +21,13 @@ const NOME_STATUS = {
   atrasado: 'Atrasados',
   desatualizado: 'Desatualizados',
   sem_informacao: 'Sem informação',
-  migrar_zenthor: 'Migrar pra Zenthor',
+  migrar_zenthor: 'Para migrar',
 } as const;
 
-function textoSituacao(r: ResultadoStatus): string {
+function textoSituacao(r: ResultadoStatus, sistema?: Sistema): string {
   switch (r.status) {
     case 'atualizado':
-      return r.naoPublicada ? 'Atualizado (versão ainda não publicada)' : 'Atualizado';
+      return r.naoPublicada ? 'Atualizado (versão ainda não publicada)' : sistema?.rotulo_atualizado ?? 'Atualizado';
     case 'atrasado':
       return r.atras === 1 ? 'Atrasado, 1 versão atrás' : `Atrasado, ${r.atras} versões atrás`;
     case 'desatualizado':
@@ -38,7 +38,7 @@ function textoSituacao(r: ResultadoStatus): string {
     case 'sem_referencia':
       return 'Sem versão publicada';
     case 'migrar_zenthor':
-      return 'Migrar pra Zenthor';
+      return sistema?.rotulo_migrar ?? 'Migrar';
   }
 }
 
@@ -116,17 +116,12 @@ function progresso(e: Estado): string {
 /** Régua: distribuição dos clientes de um sistema por versão instalada. */
 function regua(e: Estado, sistemaId: number, nome: string): string {
   const conhecidas = ordenarVersoes(versoesPorSistema(e.dados).get(sistemaId) ?? []);
-  const todas = filtrar(e.linhas, { sistemaId, hospedagem: e.criterios.hospedagem });
-  if (!todas.length) return '';
-  // Quem vai migrar pra Zenthor tem segmento próprio e não conta no percentual da última versão.
-  const doSistema = todas.filter((l) => !l.migrarZenthor);
-  const migrar = todas.length - doSistema.length;
+  const doSistema = filtrar(e.linhas, { sistemaId, hospedagem: e.criterios.hospedagem });
+  if (!doSistema.length) return '';
   const total = doSistema.length;
 
-  const simples = e.dados.sistemas.find((s) => s.id === sistemaId)?.marcacao_simples;
-  const semVersao = doSistema.filter((l) => l.atualizado).length;
   const contagem = new Map<string | null, number>();
-  for (const l of doSistema) if (!l.atualizado) contagem.set(l.versao, (contagem.get(l.versao) ?? 0) + 1);
+  for (const l of doSistema) contagem.set(l.versao, (contagem.get(l.versao) ?? 0) + 1);
   const instaladas = ordenarVersoes([...contagem.keys()].filter((v): v is string => v != null));
 
   const publicada = e.dados.versoes
@@ -134,7 +129,7 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
     .map((v) => v.vista_em)[0] ?? null;
 
   const segmentos = instaladas.map((v) => {
-    const r = doSistema.find((l) => l.versao === v && !l.atualizado)!.resultado;
+    const r = doSistema.find((l) => l.versao === v)!.resultado;
     const nivel = r.status === 'atualizado' ? 0 : Math.min(r.atras ?? 4, 4);
     const classe = r.status === 'atrasado' ? 'nivel-atrasado' : nivel === 0 ? 'nivel-0' : `nivel-${nivel}`;
     return { versao: v as string | null, n: contagem.get(v)!, classe, rotulo: `${v}: ${contagem.get(v)} (${textoSituacao(r).toLowerCase()})` };
@@ -144,11 +139,6 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
   }
 
   const ativo = e.criterios.sistemaId === sistemaId;
-  const segmentoStatus = (status: string, classe: string, rotulo: string, n: number) => {
-    const sel = ativo && e.criterios.status === status;
-    return `<button type="button" class="seg ${classe}${sel ? ' selecionado' : ''}" style="flex-grow:${n}" data-seg-sistema="${sistemaId}" data-seg-status="${status}"
-      title="${rotulo}: ${n}" aria-pressed="${sel}"><span>${n / todas.length > 0.06 ? rotulo : ''}</span></button>`;
-  };
   const atualizados = doSistema.filter((l) => l.resultado.status === 'atualizado').length;
   const pctUltima = pct(atualizados, total);
 
@@ -158,24 +148,69 @@ function regua(e: Estado, sistemaId: number, nome: string): string {
         <h2>${esc(nome)}</h2>
         <p>${conhecidas[0]
           ? `Última versão <strong>${esc(conhecidas[0])}</strong>, vista no Dropbox ${esc(haQuanto(publicada))}.`
-          : simples ? 'Sem pasta no Dropbox: a situação é marcada à mão.' : 'Nenhuma versão encontrada no Dropbox ainda.'}</p>
-        <p class="regua-pct"><strong>${pctUltima}%</strong> ${simples ? 'atualizados' : 'na última versão'} (${atualizados} de ${total})</p>
+          : 'Nenhuma versão encontrada no Dropbox ainda.'}</p>
+        <p class="regua-pct"><strong>${pctUltima}%</strong> na última versão (${atualizados} de ${total})</p>
       </div>
       <div class="barra" role="group">
-        ${semVersao ? segmentoStatus('atualizado', 'nivel-0', 'Atualizado', semVersao) : ''}
         ${segmentos.map((s) => {
           const selecionado = ativo && e.criterios.versao === s.versao;
           return `<button type="button" class="seg ${s.classe}${selecionado ? ' selecionado' : ''}"
             style="flex-grow:${s.n}" data-sistema="${sistemaId}" data-versao="${s.versao ?? ''}"
             title="${esc(s.rotulo)}" aria-pressed="${selecionado}">
-            <span>${s.n / todas.length > 0.06 ? esc(s.versao ?? 'sem info') : ''}</span></button>`;
+            <span>${s.n / total > 0.06 ? esc(s.versao ?? 'sem info') : ''}</span></button>`;
         }).join('')}
-        ${migrar ? segmentoStatus('migrar_zenthor', 'zenthor', 'Migrar pra Zenthor', migrar) : ''}
       </div>
     </section>`;
 }
 
-function linhaTabela(l: LinhaComStatus, autores: Map<string, string>): string {
+const ORDEM_CARTAO = ['migrar_zenthor', 'atualizado', 'desatualizado', 'sem_informacao', 'sem_referencia'] as const;
+
+/** Cartões dos sistemas sem versão: quantos faltam migrar (juntos por destino) ou atualizar. Cada número filtra a tabela. */
+function cartoes(e: Estado): string {
+  const c = e.criterios;
+  const base = filtrar(e.linhas, { hospedagem: c.hospedagem, tecnico: c.tecnico });
+  const grupos = new Map<string, Sistema[]>();
+  for (const s of e.dados.sistemas) {
+    if (!s.marcacao_simples) continue;
+    // "Migrar" sozinho não diz o destino, então o sistema fica no próprio cartão.
+    const chave = s.rotulo_migrar && s.rotulo_migrar !== 'Migrar' ? s.rotulo_migrar : s.nome;
+    grupos.set(chave, [...(grupos.get(chave) ?? []), s]);
+  }
+  const de = (n: number) => (n === 1 ? 'cliente' : 'clientes');
+
+  const html = [...grupos].map(([chave, sistemas]) => {
+    const linhas = base.filter((l) => sistemas.some((s) => s.id === l.sistemaId));
+    const migra = !!sistemas[0].rotulo_migrar;
+    const feitos = linhas.filter((l) => l.resultado.status === 'atualizado').length;
+    const falta = migra ? linhas.filter((l) => l.resultado.status === 'migrar_zenthor').length : linhas.length - feitos;
+    const titulo = sistemas.length > 1 ? chave : sistemas[0].nome;
+    const frase = !linhas.length ? 'Nenhum cliente neste sistema'
+      : migra ? `${de(falta)} para migrar, de ${linhas.length}`
+      : `${falta === 1 ? 'cliente falta' : 'clientes faltam'} atualizar, de ${linhas.length}`;
+    return `
+    <article class="cartao">
+      <h3>${esc(titulo)}</h3>
+      <p class="cartao-total${falta ? '' : ' zerado'}">${linhas.length ? `<strong>${falta}</strong> ` : ''}<span>${frase}</span></p>
+      ${linhas.length ? `<ul>${sistemas.map((s) => {
+        const doSistema = linhas.filter((l) => l.sistemaId === s.id);
+        if (!doSistema.length) return '';
+        const rotulo = { migrar_zenthor: 'para migrar', atualizado: s.rotulo_atualizado.startsWith('Migrado') ? 'já migrados' : 'atualizados',
+          desatualizado: 'desatualizados', sem_informacao: 'sem marcação', sem_referencia: 'sem versão publicada' };
+        const partes = ORDEM_CARTAO.map((st) => ({ st, n: doSistema.filter((l) => l.resultado.status === st).length })).filter((p) => p.n);
+        return `<li>${sistemas.length > 1 ? `<span class="cartao-sistema">${esc(s.nome)}</span>` : ''}
+          <span class="cartao-barra" aria-hidden="true">${partes.map((p) => `<span class="pg pg-${p.st}" style="flex-grow:${p.n}"></span>`).join('')}</span>
+          <span class="cartao-partes">${partes.map((p) => `<button type="button" data-seg-sistema="${s.id}" data-seg-status="${p.st}"
+            aria-pressed="${c.sistemaId === s.id && c.status === p.st}"><span class="pg pg-${p.st}" aria-hidden="true"></span><strong>${p.n}</strong> ${rotulo[p.st]}</button>`).join('')}</span></li>`;
+      }).join('')}</ul>` : '<p class="sub">Para incluir, abra o cliente na tabela e escolha este sistema.</p>'}
+    </article>`;
+  }).join('');
+  if (!html) return '';
+  const quem = c.tecnico === undefined ? '' : ` de ${esc(c.tecnico ?? 'clientes sem técnico')}`;
+  return `<section class="cartoes" aria-labelledby="cartoes-titulo"><h2 id="cartoes-titulo">Outros sistemas e migrações${quem}</h2>
+    <p class="sub">Clique em um número para ver os clientes.</p><div class="cartoes-grade">${html}</div></section>`;
+}
+
+function linhaTabela(l: LinhaComStatus, autores: Map<string, string>, sistema?: Sistema): string {
   const r = l.resultado;
   const autor = l.marcadoPor ? autores.get(l.marcadoPor) ?? l.marcadoPor : '';
   return `<tr class="st-${r.status}" data-instalacao="${l.instalacaoId}">
@@ -186,7 +221,7 @@ function linhaTabela(l: LinhaComStatus, autores: Map<string, string>): string {
     <td>${esc(l.sistema)}</td>
     <td>${l.nuvem == null ? '<span class="fraco">a definir</span>' : l.nuvem ? 'Nuvem' : 'Local'}${l.nuvemManual != null ? ' <span class="manual" title="Definido à mão no painel">manual</span>' : ''}</td>
     <td class="num">${esc(l.versao ?? '')}</td>
-    <td class="situacao"><span class="marca" aria-hidden="true"></span>${esc(textoSituacao(r))}</td>
+    <td class="situacao"><span class="marca" aria-hidden="true"></span>${esc(textoSituacao(r, sistema))}</td>
     <td class="fiscal">${l.politicaFiscal ? '<span class="selo">Política fiscal</span>' : ''}${l.danfeNovo ? '<span class="selo">DANFE novo</span>' : ''}</td>
     <td class="quando">${l.marcadoEm ? `${esc(dataCurta(l.marcadoEm))} <span class="autor">${esc(autor)}</span>` : ''}</td>
   </tr>`;
@@ -224,6 +259,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
     </header>
     <div id="progresso"></div>
     <div id="reguas"></div>
+    <div id="cartoes"></div>
     <nav class="filtros" aria-label="Filtrar por situação"></nav>
     <div class="tabela-wrap">
       <table>
@@ -273,7 +309,8 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
       `<option value="${s.id}" ${s.id === c.sistemaId ? 'selected' : ''}>${esc(s.nome)} (${e.linhas.filter((l) => l.sistemaId === s.id).length})</option>`).join('');
 
     $('#progresso').innerHTML = progresso(e);
-    $('#reguas').innerHTML = e.dados.sistemas.map((s) => regua(e, s.id, s.nome)).join('');
+    $('#reguas').innerHTML = e.dados.sistemas.filter((s) => !s.marcacao_simples).map((s) => regua(e, s.id, s.nome)).join('');
+    $('#cartoes').innerHTML = cartoes(e);
 
     const filtroAtivo = c.sistemaId != null
       ? `<span class="chip">${esc(e.dados.sistemas.find((s) => s.id === c.sistemaId)?.nome)}${c.versao !== undefined ? ` em ${esc(c.versao ?? 'sem informação')}` : ''}
@@ -285,7 +322,8 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
       ).join('')}
       ${filtroAtivo}`;
 
-    $('tbody').innerHTML = visiveis.map((l) => linhaTabela(l, e.autores)).join('');
+    const porId = new Map(e.dados.sistemas.map((s) => [s.id, s]));
+    $('tbody').innerHTML = visiveis.map((l) => linhaTabela(l, e.autores, porId.get(l.sistemaId))).join('');
     const vazio = $<HTMLParagraphElement>('.vazio');
     vazio.hidden = visiveis.length > 0;
     vazio.textContent = c.busca ? `Nenhum cliente encontrado para "${c.busca}".` : 'Nenhum cliente nesta combinação de filtros.';

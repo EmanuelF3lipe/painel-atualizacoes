@@ -414,3 +414,23 @@ dialog.marcacao::backdrop { background: rgba(5, 8, 14, 0.7); }
 .outro-tecnico { margin-top: 0.6rem; }
 .outro-tecnico[hidden] { display: none; }
 .outro-tecnico input { width: 14rem; }
+
+/* Outros sistemas e migrações */
+.cartoes { padding: 1rem clamp(1rem, 3vw, 2rem) 0.5rem; }
+.cartoes h2 { font-size: 1.35rem; margin: 0; }
+.cartoes .sub { margin: 0.2rem 0 0; color: var(--tinta-suave); font-size: 0.9rem; }
+.cartoes-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; margin-top: 0.9rem; }
+.cartao { background: var(--superficie); border: 1px solid var(--linha); border-radius: 14px; padding: 1rem 1.15rem; }
+.cartao h3 { margin: 0; font-size: 1.05rem; }
+.cartao-total { display: flex; align-items: center; gap: 0.7rem; margin: 0.4rem 0 0.8rem; color: var(--tinta-suave); }
+.cartao-total strong { font-size: 2.6rem; line-height: 1; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.cartao-total.zerado strong { color: var(--ok); }
+.cartao ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }
+.cartao-sistema { font-weight: 700; font-size: 0.9rem; }
+.cartao-barra { display: flex; gap: 2px; height: 0.6rem; margin: 0.3rem 0 0.45rem; border-radius: 3px; overflow: hidden; background: var(--superficie-2); }
+.cartao-partes { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.cartao-partes button { display: inline-flex; align-items: center; gap: 0.35rem; font: inherit; font-size: 0.88rem; padding: 0.25rem 0.6rem; color: var(--tinta); background: var(--superficie-2); border: 1px solid var(--linha); border-radius: 999px; cursor: pointer; }
+.cartao-partes button:hover { border-color: var(--acao-fundo); }
+.cartao-partes button[aria-pressed='true'] { border-color: var(--acao-fundo); box-shadow: inset 0 0 0 1px var(--acao-fundo); }
+.cartao-partes .pg { width: 0.65rem; height: 0.65rem; border-radius: 50%; }
+.pg-migrar_zenthor { background: var(--acao-fundo); }

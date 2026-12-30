@@ -41,6 +41,15 @@ describe('sistemas do cliente', () => {
     }
   });
 
+  it('Packgestor e SISPED: botões próprios, com o texto certo no histórico', async () => {
+    await rpc(`definir_sistema(${id}, ${await sistema('PACKGESTOR')}::smallint)`);
+    expect(await rpc(`marcar_zenthor(${id})`)).toMatchObject({ migrar_zenthor: true, atualizado: false });
+    expect(await rpc(`marcar_situacao(${id}, 'atualizado')`)).toMatchObject({ migrar_zenthor: false, atualizado: true });
+    await rpc(`definir_sistema(${id}, ${await sistema('SISPED')}::smallint)`);
+    expect(await rpc(`marcar_zenthor(${id})`)).toMatchObject({ migrar_zenthor: true, atualizado: false });
+    expect(await historico()).toEqual(['Sistema: SCG-WIN para PACKGESTOR', 'Migrar pro Pack 2', 'Migrado pro Pack 2', 'Sistema: PACKGESTOR para SISPED', 'Migrar']);
+  });
+
   it('marca política fiscal e DANFE novo sem mexer uma na outra', async () => {
     expect(await rpc(`definir_marca(${id}, 'politica_fiscal', true)`)).toMatchObject({ politica_fiscal: true, danfe_novo: false });
     expect(await rpc(`definir_marca(${id}, 'danfe_novo', true)`)).toMatchObject({ politica_fiscal: true, danfe_novo: true });

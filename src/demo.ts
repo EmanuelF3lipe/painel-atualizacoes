@@ -30,12 +30,19 @@ for (let n = 1; n <= 2000; n++) {
       marcadoPor: 'suporte@aps.teste', marcadoEm: iso(1) });
   } else if (n % 10 === 1) {
     linhas.push({ ...cliente, instalacaoId: ++id, sistemaId: 3, sistema: 'CUMMINS', versao: null, atualizado: n % 20 === 1, marcadoPor: null, marcadoEm: null });
+  } else if (n % 10 === 2) {
+    linhas.push({ ...cliente, instalacaoId: ++id, sistemaId: 4, sistema: 'OPTIMUS', versao: null, migrarZenthor: true, marcadoPor: null, marcadoEm: null });
+  } else if (n % 10 === 4) {
+    linhas.push({ ...cliente, instalacaoId: ++id, sistemaId: 5, sistema: 'PACKGESTOR', versao: null, migrarZenthor: n % 20 === 4, atualizado: n % 60 === 14, marcadoPor: null, marcadoEm: null });
   }
 }
 
 const dados: Dados = {
   linhas,
-  sistemas: [{ id: 1, nome: 'SCG-WIN', versao_alvo: '6.0.0.27', migra_zenthor: false, marcacao_simples: false }, { id: 2, nome: 'CORPORE', versao_alvo: null, migra_zenthor: true, marcacao_simples: true }, { id: 3, nome: 'CUMMINS', versao_alvo: null, migra_zenthor: false, marcacao_simples: true }],
+  sistemas: [{ id: 1, nome: 'SCG-WIN', versao_alvo: '6.0.0.27', migra_zenthor: false, marcacao_simples: false, rotulo_migrar: null, rotulo_atualizado: 'Atualizado' }, { id: 2, nome: 'CORPORE', versao_alvo: null, migra_zenthor: true, marcacao_simples: true, rotulo_migrar: 'Migrar pra Zenthor', rotulo_atualizado: 'Atualizado' }, { id: 3, nome: 'CUMMINS', versao_alvo: null, migra_zenthor: false, marcacao_simples: true, rotulo_migrar: null, rotulo_atualizado: 'Atualizado' },
+    { id: 4, nome: 'OPTIMUS', versao_alvo: null, migra_zenthor: true, marcacao_simples: true, rotulo_migrar: 'Migrar pra Zenthor', rotulo_atualizado: 'Atualizado' },
+    { id: 5, nome: 'PACKGESTOR', versao_alvo: null, migra_zenthor: true, marcacao_simples: true, rotulo_migrar: 'Migrar pro Pack 2', rotulo_atualizado: 'Migrado pro Pack 2' },
+    { id: 6, nome: 'SISPED', versao_alvo: null, migra_zenthor: true, marcacao_simples: true, rotulo_migrar: 'Migrar', rotulo_atualizado: 'Atualizado' }],
   versoes: [
     { sistema_id: 1, versao: '6.0.0.25', vista_em: iso(40) },
     { sistema_id: 1, versao: '6.0.0.26', vista_em: iso(25) },

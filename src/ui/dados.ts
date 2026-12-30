@@ -1,7 +1,9 @@
 import type { Linha } from '../lib/filtro.ts';
 import { supabase } from '../supabase.ts';
 
-export interface Sistema { id: number; nome: string; versao_alvo: string | null; migra_zenthor: boolean; marcacao_simples: boolean }
+export interface Sistema { id: number; nome: string; versao_alvo: string | null; migra_zenthor: boolean; marcacao_simples: boolean;
+  /** Texto dos botões: null em rotulo_migrar = sistema sem migração. */
+  rotulo_migrar: string | null; rotulo_atualizado: string }
 export interface Versao { sistema_id: number; versao: string; vista_em: string }
 export interface Sincronizacao { fonte: 'dropbox' | 'nexus'; ultima_ok: string | null; ultimo_erro: string | null; ultimo_erro_em: string | null }
 
@@ -58,7 +60,7 @@ async function todasInstalacoes(): Promise<LinhaBanco[]> {
 export async function carregar(): Promise<Dados> {
   const [instalacoes, sistemas, versoes, sincronizacoes] = await Promise.all([
     todasInstalacoes(),
-    supabase.from('sistemas').select('id, nome, versao_alvo, migra_zenthor, marcacao_simples').eq('ativo', true).order('nome'),
+    supabase.from('sistemas').select('id, nome, versao_alvo, migra_zenthor, marcacao_simples, rotulo_migrar, rotulo_atualizado').eq('ativo', true).order('nome'),
     supabase.from('versoes').select('sistema_id, versao, vista_em'),
     supabase.from('sincronizacoes').select('*'),
   ]);

@@ -43,14 +43,14 @@ export function abrirMarcacao(ctx: ContextoMarcacao): void {
 
   const marcada = l.marcadoEm ? `, marcada ${esc(haQuanto(l.marcadoEm))} por ${esc(autores.get(l.marcadoPor ?? '') ?? l.marcadoPor)}` : '';
   const st = l.resultado.status;
-  const hoje = st === 'migrar_zenthor' ? 'Migrar pra Zenthor' : st === 'atualizado' ? 'Atualizado' : l.versao ? `Desatualizado (está na ${esc(l.versao)})` : 'sem informação';
+  const hoje = st === 'migrar_zenthor' ? esc(sistema?.rotulo_migrar ?? 'Migrar') : st === 'atualizado' ? esc(sistema?.rotulo_atualizado ?? 'Atualizado') : l.versao ? `Desatualizado (está na ${esc(l.versao)})` : 'sem informação';
   /** Fora do SCG-WIN: dois botões, sem escolher versão. Clicar no que está marcado desfaz. */
   const simples = `
       <h3>Situação do ${esc(l.sistema)}</h3>
       <p class="sub">Hoje: <strong>${hoje}</strong>${marcada}</p>
       <div class="opcoes-versao">
-        <button type="button" class="op-atualizado" data-situacao aria-pressed="${st === 'atualizado'}">Atualizado</button>
-        ${sistema?.migra_zenthor ? `<button type="button" class="op-zenthor" data-zenthor aria-pressed="${st === 'migrar_zenthor'}">Migrar pra Zenthor</button>` : ''}
+        <button type="button" class="op-atualizado" data-situacao aria-pressed="${st === 'atualizado'}">${esc(sistema?.rotulo_atualizado ?? 'Atualizado')}</button>
+        ${sistema?.rotulo_migrar ? `<button type="button" class="op-zenthor" data-zenthor aria-pressed="${st === 'migrar_zenthor'}">${esc(sistema.rotulo_migrar)}</button>` : ''}
       </div>
       <p class="sub">Clique de novo no botão marcado para desfazer.</p>`;
   const porVersao = `

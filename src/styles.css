@@ -434,3 +434,8 @@ dialog.marcacao::backdrop { background: rgba(5, 8, 14, 0.7); }
 .cartao-partes button[aria-pressed='true'] { border-color: var(--acao-fundo); box-shadow: inset 0 0 0 1px var(--acao-fundo); }
 .cartao-partes .pg { width: 0.65rem; height: 0.65rem; border-radius: 50%; }
 .pg-migrar_zenthor { background: var(--acao-fundo); }
+
+/* Cliente que cancelou */
+.f-cancelado::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.4rem; border: 2px solid var(--tinta-suave); box-sizing: border-box; }
+.st-cancelado .marca { background: transparent; border: 2px solid var(--tinta-suave); box-sizing: border-box; }
+.st-cancelado .situacao, .st-cancelado .cliente .nome { color: var(--tinta-suave); }

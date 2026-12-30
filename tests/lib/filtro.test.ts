@@ -57,7 +57,7 @@ describe('filtrar', () => {
 describe('totais', () => {
   it('conta por status e por hospedagem', () => {
     expect(totais(linhas)).toEqual({
-      atualizado: 2, desatualizado: 1, sem_informacao: 1, sem_referencia: 0, migrar_zenthor: 0, atrasado: 0, local: 2, nuvem: 2, indefinido: 0, total: 4,
+      atualizado: 2, desatualizado: 1, sem_informacao: 1, sem_referencia: 0, migrar_zenthor: 0, cancelado: 0, atrasado: 0, local: 2, nuvem: 2, indefinido: 0, total: 4,
     });
   });
 });
@@ -146,4 +146,13 @@ it('atualizado sem versão conhecida conta como atualizado e não como sem infor
   const ls = montarLinhas([base({ instalacaoId: 40, sistemaId: 9, versao: null, atualizado: true }), base({ instalacaoId: 41, sistemaId: 9, versao: null })], versoes);
   expect(ids(filtrar(ls, { status: 'atualizado' }))).toEqual([40]);
   expect(ids(filtrar(ls, { versao: null }))).toEqual([41]);
+});
+
+it('cliente cancelado fica fora de tudo e só aparece quando pedido', () => {
+  const ls = montarLinhas([base({ instalacaoId: 50, cancelado: true }), base({ instalacaoId: 51 }), base({ instalacaoId: 52, cancelado: true, migrarZenthor: true })], versoes);
+  expect(ids(filtrar(ls, {}))).toEqual([51]);
+  expect(ids(filtrar(ls, { busca: 'armazem' }))).toEqual([51]);
+  expect(ids(filtrar(ls, { status: 'migrar_zenthor' }))).toEqual([]);
+  expect(ids(filtrar(ls, { status: 'cancelado' }))).toEqual([50, 52]);
+  expect(progressoPorTecnico(ls, 1)[0].total).toBe(1);
 });

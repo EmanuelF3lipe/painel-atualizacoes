@@ -38,7 +38,7 @@ export function camposDaInstalacao(i: InstalacaoBanco, sistema: string) {
 }
 
 interface LinhaBanco extends InstalacaoBanco {
-  clientes: { id: string; nome: string; fantasia: string | null; cnpj: string | null; nuvem: boolean | null; nuvem_manual: boolean | null; oculto: boolean; tecnico: string | null; grupo: string | null; observacao: string | null };
+  clientes: { id: string; nome: string; fantasia: string | null; cnpj: string | null; nuvem: boolean | null; nuvem_manual: boolean | null; oculto: boolean; tecnico: string | null; grupo: string | null; observacao: string | null; cancelado: boolean };
 }
 
 async function todasInstalacoes(): Promise<LinhaBanco[]> {
@@ -46,7 +46,7 @@ async function todasInstalacoes(): Promise<LinhaBanco[]> {
   for (let de = 0; ; de += PAGINA) {
     const { data, error } = await supabase
       .from('instalacoes')
-      .select('id, sistema_id, versao, marcado_por, marcado_em, migrar_zenthor, atualizado, politica_fiscal, danfe_novo, clientes!inner(id, nome, fantasia, cnpj, nuvem, nuvem_manual, oculto, tecnico, grupo, observacao)')
+      .select('id, sistema_id, versao, marcado_por, marcado_em, migrar_zenthor, atualizado, politica_fiscal, danfe_novo, clientes!inner(id, nome, fantasia, cnpj, nuvem, nuvem_manual, oculto, tecnico, grupo, observacao, cancelado)')
       .eq('oculto', false)
       .eq('clientes.oculto', false)
       .order('id')
@@ -84,6 +84,7 @@ export async function carregar(): Promise<Dados> {
         tecnico: i.clientes.tecnico,
         grupo: i.clientes.grupo,
         observacao: i.clientes.observacao,
+        cancelado: i.clientes.cancelado,
         ...camposDaInstalacao(i, nomes.get(i.sistema_id)!),
       })),
   };

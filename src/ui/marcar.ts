@@ -15,7 +15,7 @@ export interface ContextoMarcacao {
   tecnicos: string[];
   autores: Map<string, string>;
   /** Chamado com a linha já atualizada pelo banco, para refletir na hora (o tempo real confirma depois). */
-  aoSalvar: (mudanca: { instalacao?: InstalacaoBanco; nuvemManual?: boolean | null; nuvem?: boolean | null; tecnico?: string | null }) => void;
+  aoSalvar: (mudanca: { instalacao?: InstalacaoBanco; nuvemManual?: boolean | null; nuvem?: boolean | null; tecnico?: string | null; cancelado?: boolean }) => void;
   /** Abre o quadro de novo, já com o sistema trocado, para marcar a versão. */
   reabrir: () => void;
 }
@@ -98,7 +98,7 @@ export function abrirMarcacao(ctx: ContextoMarcacao): void {
     </section>
 
     <section>
-${sistema?.marcacao_simples ? simples : porVersao}
+${l.cancelado ? '<p class="sub"><strong>Cliente cancelado.</strong> Desmarque "Cliente cancelou" abaixo para voltar a marcar a situação.</p>' : sistema?.marcacao_simples ? simples : porVersao}
     </section>
 
     <section>
@@ -117,6 +117,12 @@ ${sistema?.marcacao_simples ? simples : porVersao}
       <p class="sub">"Como na lista" segue a divisão de clientes por técnico. Local ou Nuvem escolhido aqui vale até voltar para "Como na lista".</p>
     </section>
 
+    <section>
+      <h3>Cancelamento</h3>
+      <label class="marca-fiscal"><input type="checkbox" data-cancelado ${l.cancelado ? 'checked' : ''} /> Cliente cancelou</label>
+      <p class="sub">Sai da lista e das contagens. Fica em "Cancelados", com o histórico, e dá para desfazer.</p>
+    </section>
+
     <p class="mensagem" role="status"></p>
 
     <section>
@@ -129,7 +135,7 @@ ${sistema?.marcacao_simples ? simples : porVersao}
   dlg.showModal();
 
   const msg = dlg.querySelector<HTMLParagraphElement>('.mensagem')!;
-  const ocupado = (sim: boolean) => dlg.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button:not(.fechar), [data-marca], #tecnico-cliente').forEach((b) => (b.disabled = sim));
+  const ocupado = (sim: boolean) => dlg.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button:not(.fechar), [data-marca], [data-cancelado], #tecnico-cliente').forEach((b) => (b.disabled = sim));
 
   async function salvarVersao(versao: string) {
     if (!versaoValida(versao)) { msg.textContent = mensagemErro({ message: 'versao_invalida' }); return; }
@@ -207,6 +213,18 @@ ${sistema?.marcacao_simples ? simples : porVersao}
     msg.textContent = 'Salvo.';
   }
 
+  async function salvarCancelado(caixa: HTMLInputElement) {
+    const valor = caixa.checked;
+    ocupado(true);
+    msg.textContent = 'Salvando…';
+    const { data, error } = await supabase.rpc('definir_cancelado', { p_instalacao_id: l.instalacaoId, p_valor: valor });
+    ocupado(false);
+    if (error) { caixa.checked = !valor; msg.textContent = mensagemErro(error); return; }
+    ctx.aoSalvar({ cancelado: data.cancelado });
+    dlg.close();
+    if (!valor) ctx.reabrir();
+  }
+
   async function salvarHospedagem(valor: 'auto' | 'local' | 'nuvem') {
     ocupado(true);
     msg.textContent = 'Salvando…';
@@ -231,6 +249,7 @@ ${sistema?.marcacao_simples ? simples : porVersao}
   dlg.addEventListener('change', (ev) => {
     const caixa = ev.target as HTMLInputElement;
     if (caixa.dataset.marca) void salvarMarca(caixa);
+    else if (caixa.dataset.cancelado !== undefined) void salvarCancelado(caixa);
   });
   dlg.querySelector<HTMLFormElement>('.outra-versao:not(.outro-tecnico)')?.addEventListener('submit', (ev) => {
     ev.preventDefault();

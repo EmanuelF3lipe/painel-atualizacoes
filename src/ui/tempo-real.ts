@@ -4,7 +4,7 @@ import { camposDaInstalacao, carregar, type InstalacaoBanco, type Sincronizacao,
 import type { Painel } from './painel.ts';
 
 interface InstalacaoEvento extends InstalacaoBanco { oculto: boolean }
-interface ClienteEvento { id: string; nome: string; fantasia: string | null; cnpj: string | null; nuvem_auto: boolean | null; nuvem_manual: boolean | null; oculto: boolean; tecnico: string | null; grupo: string | null; observacao: string | null }
+interface ClienteEvento { id: string; nome: string; fantasia: string | null; cnpj: string | null; nuvem_auto: boolean | null; nuvem_manual: boolean | null; oculto: boolean; tecnico: string | null; grupo: string | null; observacao: string | null; cancelado: boolean }
 
 /**
  * Assina as mudanças do banco e aplica no painel sem recarregar.
@@ -39,6 +39,7 @@ export function assinarTempoReal(painel: Painel, aoMudarEstado: (conectado: bool
       painel.aplicar((d) => {
         for (const l of d.linhas) if (l.clienteId === n.id) {
           // "nuvem" é coluna gerada e pode não vir no evento: calcula aqui.
+          l.cancelado = n.cancelado;
           l.nuvemManual = n.nuvem_manual; l.nuvem = n.nuvem_manual ?? n.nuvem_auto;
           l.tecnico = n.tecnico; l.grupo = n.grupo; l.observacao = n.observacao;
           l.nome = n.nome; l.fantasia = n.fantasia; l.cnpj = n.cnpj;

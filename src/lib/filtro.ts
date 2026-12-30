@@ -12,6 +12,7 @@ export interface Linha {
   tecnico?: string | null;
   grupo?: string | null;
   observacao?: string | null;
+  cancelado?: boolean;
   migrarZenthor?: boolean;
   /** Marcado como atualizado num sistema sem versão conhecida (CUMMINS). */
   atualizado?: boolean;
@@ -65,7 +66,9 @@ export function montarLinhas(
 ): LinhaComStatus[] {
   return linhas.map((l) => ({
     ...l,
-    resultado: l.migrarZenthor
+    resultado: l.cancelado
+      ? { status: 'cancelado' as const }
+      : l.migrarZenthor
       ? { status: 'migrar_zenthor' as const }
       : l.atualizado
       ? { status: 'atualizado' as const }
@@ -80,7 +83,8 @@ export function filtrar(linhas: LinhaComStatus[], c: Criterios): LinhaComStatus[
   const pareceCnpj = digitos.length >= 3 && /^[\d.\/\-\s]+$/.test(texto);
   return linhas.filter((l) => {
     if (c.sistemaId != null && l.sistemaId !== c.sistemaId) return false;
-    if (c.status && l.resultado.status !== c.status) return false;
+    // Cancelado só aparece quando é pedido.
+    if (c.status ? l.resultado.status !== c.status : l.cancelado) return false;
     if (c.hospedagem && c.hospedagem !== hospedagemDe(l.nuvem)) return false;
     if (c.marca && !TEM_MARCA[c.marca](l)) return false;
     if (c.tecnico !== undefined && (l.tecnico ?? null) !== c.tecnico) return false;
@@ -94,7 +98,7 @@ export function filtrar(linhas: LinhaComStatus[], c: Criterios): LinhaComStatus[
 }
 
 export function totais(linhas: LinhaComStatus[]) {
-  const t = { atualizado: 0, atrasado: 0, desatualizado: 0, sem_informacao: 0, sem_referencia: 0, migrar_zenthor: 0, local: 0, nuvem: 0, indefinido: 0, total: 0 };
+  const t = { atualizado: 0, atrasado: 0, desatualizado: 0, sem_informacao: 0, sem_referencia: 0, migrar_zenthor: 0, cancelado: 0, local: 0, nuvem: 0, indefinido: 0, total: 0 };
   for (const l of linhas) {
     t[l.resultado.status]++;
     t[hospedagemDe(l.nuvem)]++;
@@ -120,7 +124,7 @@ export function progressoPorTecnico(linhas: LinhaComStatus[], sistemaId: number)
   for (const l of linhas) {
     const st = l.resultado.status;
     // Quem vai migrar pra Zenthor não entra na conta: não precisa chegar à versão-alvo.
-    if (l.sistemaId !== sistemaId || st === 'migrar_zenthor') continue;
+    if (l.sistemaId !== sistemaId || st === 'migrar_zenthor' || st === 'cancelado') continue;
     const k = l.tecnico ?? null;
     let p = por.get(k);
     if (!p) por.set(k, (p = { tecnico: k, total: 0, atualizado: 0, atrasado: 0, desatualizado: 0, sem_informacao: 0, noAlvo: 0 }));

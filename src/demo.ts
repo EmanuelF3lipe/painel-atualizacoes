@@ -20,6 +20,7 @@ for (let n = 1; n <= 2000; n++) {
     nuvem: n % 11 === 0 ? null : n % 5 === 0, nuvemManual: n % 97 === 0 ? true : null,
     tecnico: n % 13 === 0 ? null : ['Beatriz', 'Emanuel', 'Guilherme', 'Gustavo', 'Danilo'][n % 5],
     grupo: n % 9 === 0 ? `GRUPO ${lugares[n % lugares.length].toUpperCase()}` : null,
+    cancelado: n % 50 === 0,
     observacao: n % 17 === 0 ? 'Verificar grupo com outra empresa' : null,
   };
   const scg = [ '6.0.0.29', '6.0.0.27', '6.0.0.25', '6.0.0.29', null, null ][n % 6];
@@ -42,7 +43,8 @@ const dados: Dados = {
   sistemas: [{ id: 1, nome: 'SCG-WIN', versao_alvo: '6.0.0.27', migra_zenthor: false, marcacao_simples: false, rotulo_migrar: null, rotulo_atualizado: 'Atualizado' }, { id: 2, nome: 'CORPORE', versao_alvo: null, migra_zenthor: true, marcacao_simples: true, rotulo_migrar: 'Migrar pra Zenthor', rotulo_atualizado: 'Atualizado' }, { id: 3, nome: 'CUMMINS', versao_alvo: null, migra_zenthor: false, marcacao_simples: true, rotulo_migrar: null, rotulo_atualizado: 'Atualizado' },
     { id: 4, nome: 'OPTIMUS', versao_alvo: null, migra_zenthor: true, marcacao_simples: true, rotulo_migrar: 'Migrar pra Zenthor', rotulo_atualizado: 'Atualizado' },
     { id: 5, nome: 'PACKGESTOR', versao_alvo: null, migra_zenthor: true, marcacao_simples: true, rotulo_migrar: 'Migrar pro Pack 2', rotulo_atualizado: 'Migrado pro Pack 2' },
-    { id: 6, nome: 'SISPED', versao_alvo: null, migra_zenthor: true, marcacao_simples: true, rotulo_migrar: 'Migrar', rotulo_atualizado: 'Atualizado' }],
+    { id: 6, nome: 'SISPED', versao_alvo: null, migra_zenthor: true, marcacao_simples: true, rotulo_migrar: 'Migrar', rotulo_atualizado: 'Atualizado' },
+    { id: 7, nome: 'GENIX', versao_alvo: null, migra_zenthor: false, marcacao_simples: true, rotulo_migrar: null, rotulo_atualizado: 'Atualizado' }],
   versoes: [
     { sistema_id: 1, versao: '6.0.0.25', vista_em: iso(40) },
     { sistema_id: 1, versao: '6.0.0.26', vista_em: iso(25) },

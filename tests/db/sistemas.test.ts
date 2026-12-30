@@ -88,8 +88,22 @@ describe('sistemas do cliente', () => {
     expect(await historico()).toEqual(['Técnico: Beatriz para Gustavo Silva', 'Técnico: Gustavo Silva para sem técnico']);
   });
 
+  it('cancela e desfaz sem perder a versão; reimportar não desfaz; GENIX só tem "Atualizado"', async () => {
+    const cancelar = (v: boolean) => como<{ cancelado: boolean }>(db, 'authenticated', LIBERADO, `select * from definir_cancelado(${id}, ${v})`).then((r) => r[0].cancelado);
+    await rpc(`marcar_versao(${id}, '6.0.0.27')`);
+    expect(await cancelar(true)).toBe(true);
+    expect(await cancelar(true)).toBe(true);
+    await db.exec(sqlImportacao(clientesDaLista(lista)));
+    expect((await db.query('select c.cancelado, i.versao from clientes c join instalacoes i on i.cliente_id = c.id')).rows).toEqual([{ cancelado: true, versao: '6.0.0.27' }]);
+    expect(await cancelar(false)).toBe(false);
+    expect(await historico()).toEqual(['6.0.0.27', 'Cliente cancelou', 'Cancelamento desfeito']);
+    await rpc(`definir_sistema(${id}, ${await sistema('GENIX')}::smallint)`);
+    expect(await rpc(`marcar_situacao(${id}, 'atualizado')`)).toMatchObject({ atualizado: true });
+    await expect(rpc(`marcar_zenthor(${id})`)).rejects.toThrow(/sistema_sem_zenthor/);
+  });
+
   it('recusa quem não está liberado', async () => {
-    for (const f of [`marcar_zenthor(${id})`, `marcar_situacao(${id}, 'atualizado')`, `definir_tecnico(${id}, 'X')`, `definir_sistema(${id}, 1::smallint)`, `definir_marca(${id}, 'danfe_novo', true)`]) {
+    for (const f of [`marcar_zenthor(${id})`, `marcar_situacao(${id}, 'atualizado')`, `definir_tecnico(${id}, 'X')`, `definir_cancelado(${id}, true)`, `definir_sistema(${id}, 1::smallint)`, `definir_marca(${id}, 'danfe_novo', true)`]) {
       await expect(rpc(f, 'intruso@x.com')).rejects.toThrow(/nao_autorizado/);
     }
   });

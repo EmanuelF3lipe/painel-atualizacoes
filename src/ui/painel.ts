@@ -22,6 +22,7 @@ const NOME_STATUS = {
   desatualizado: 'Desatualizados',
   sem_informacao: 'Sem informação',
   migrar_zenthor: 'Para migrar',
+  cancelado: 'Cancelados',
 } as const;
 
 function textoSituacao(r: ResultadoStatus, sistema?: Sistema): string {
@@ -39,6 +40,8 @@ function textoSituacao(r: ResultadoStatus, sistema?: Sistema): string {
       return 'Sem versão publicada';
     case 'migrar_zenthor':
       return sistema?.rotulo_migrar ?? 'Migrar';
+    case 'cancelado':
+      return 'Cancelado';
   }
 }
 
@@ -278,6 +281,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
     const visiveis = filtrar(e.linhas, c);
     const baseContagem = filtrar(e.linhas, { ...c, status: undefined });
     const t = totais(baseContagem);
+    t.cancelado = filtrar(e.linhas, { ...c, status: 'cancelado' }).length; // fora do total
     // Local/Nuvem conta clientes, não linhas (um cliente pode ter vários sistemas).
     const clientes = new Map<string, string>();
     for (const l of filtrar(e.linhas, { ...c, hospedagem: undefined, status: undefined })) clientes.set(l.clienteId, hospedagemDe(l.nuvem));
@@ -306,7 +310,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
     ).join('');
 
     $('#sistema').innerHTML = `<option value="">Todos os sistemas</option>` + e.dados.sistemas.map((s) =>
-      `<option value="${s.id}" ${s.id === c.sistemaId ? 'selected' : ''}>${esc(s.nome)} (${e.linhas.filter((l) => l.sistemaId === s.id).length})</option>`).join('');
+      `<option value="${s.id}" ${s.id === c.sistemaId ? 'selected' : ''}>${esc(s.nome)} (${filtrar(e.linhas, { sistemaId: s.id }).length})</option>`).join('');
 
     $('#progresso').innerHTML = progresso(e);
     $('#reguas').innerHTML = e.dados.sistemas.filter((s) => !s.marcacao_simples).map((s) => regua(e, s.id, s.nome)).join('');
@@ -326,7 +330,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
     $('tbody').innerHTML = visiveis.map((l) => linhaTabela(l, e.autores, porId.get(l.sistemaId))).join('');
     const vazio = $<HTMLParagraphElement>('.vazio');
     vazio.hidden = visiveis.length > 0;
-    vazio.textContent = c.busca ? `Nenhum cliente encontrado para "${c.busca}".` : 'Nenhum cliente nesta combinação de filtros.';
+    vazio.textContent = c.busca ? `Nenhum cliente encontrado para "${c.busca}".${t.cancelado && c.status !== 'cancelado' ? ' Há cliente cancelado com essa busca: veja em "Cancelados".' : ''}` : 'Nenhum cliente nesta combinação de filtros.';
     $('.rodape').innerHTML = rodape(e);
   }
 
@@ -354,6 +358,7 @@ export function telaPainel(raiz: HTMLElement, dados: Dados, email: string, autor
             Object.assign(x, camposDaInstalacao(i, d.sistemas.find((s) => s.id === i.sistema_id)?.nome ?? x.sistema));
           }
           if (x.clienteId === linha.clienteId && m.tecnico !== undefined) x.tecnico = m.tecnico;
+          if (x.clienteId === linha.clienteId && m.cancelado !== undefined) x.cancelado = m.cancelado;
           if (x.clienteId === linha.clienteId && m.nuvem !== undefined) { x.nuvem = m.nuvem; x.nuvemManual = m.nuvemManual ?? null; }
         }
       }),
